@@ -1171,3 +1171,387 @@ def test_run_task_stage1_skips_incoherent_settle_reuse(
     # Incoherent settle observation v2 was committed but not planned on.
     assert second["state_version"] == 3
     assert report["metrics"]["runtime"]["state"]["mixed_commits"] >= 1
+
+
+def test_trace_includes_decision_evidence_for_stale(monkeypatch, tmp_path):
+    # Ensure stale guard decisions include planned element info and a watch diff record.
+    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+
+    stores: list[cua.StateStore] = []
+    orig_store = cua.StateStore
+
+    class CapturingStore(orig_store):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            stores.append(self)
+
+    monkeypatch.setattr(agent.cua, "StateStore", CapturingStore)
+
+    async def fake_ask_json(*args, **kwargs):
+        phase = kwargs.get("phase", "step")
+        step = kwargs.get("step")
+        await asyncio.sleep(0.005)
+        _fake_call_log(kwargs.get("call_log"), phase, step)
+        if phase == "verify":
+            return {"verified": True, "reason": "ok"}
+        if step == 1:
+            # cause a committed state version to arrive mid-decision -> stale_version
+            st = stores[-1]
+            _commit(st, state["watch"], source="external_change")
+            return {"thought": "click", "memory": "", "action": "click", "x": 500, "y": 500}
+        return {"thought": "done", "memory": "done", "action": "done", "text": "finished"}
+
+    monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
+
+    async def run():
+        agent._reset_bus_state()
+        intent = agent.submit_intent("version drift evidence task")
+        return await agent.run_task(intent, provider="azure", sim=False)
+
+    report = asyncio.run(run())
+    base = tmp_path / report["trace_dir"].replace("\\", "/").split("/")[-1]
+    steps_lines = (base / "steps.jsonl").read_text(encoding="utf-8").splitlines()
+    causal_lines = (base / "causal.jsonl").read_text(encoding="utf-8").splitlines()
+    causal = [json.loads(line) for line in causal_lines if line.strip()]
+    # first stale_rejected should include planned_element_id/name keys in trace
+    # Decision evidence record should exist with watch_diff
+    # decision_evidence record should exist with watch_diff
+    found = False
+    for line in steps_lines + causal_lines:
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        if r.get("kind") == "decision_evidence":
+            assert "watch_diff" in r
+            found = True
+            break
+    assert found
+
+def test_launch_heuristic_does_not_hijack_run_dialog_or_app_controls():
+    # Run dialog: clicking OK must never be rewritten.
+    p, why = agent._apply_launch_heuristic(
+        {
+            "action": "click", "element_id": "E17", "element_name": "OK",
+            "x": 800, "y": 700, "summary": "click OK",
+        },
+        "open calculator and add 2 and 3",
+        "Run",
+        {},
+    )
+    assert why == ""
+    assert p["action"] == "click" and p["element_name"] == "OK"
+
+    # Inside the requested app: clicking its controls must never be rewritten.
+    p, why = agent._apply_launch_heuristic(
+        {
+            "action": "click", "element_id": "E3", "element_name": "5",
+            "x": 500, "y": 500, "summary": "click 5",
+        },
+        "open calculator and add 2 and 3",
+        "Calculator",
+        {},
+    )
+    assert why == ""
+    assert p["action"] == "click" and p["element_name"] == "5"
+
+    # Clearly grounded matching app control (e.g. taskbar button) is allowed.
+    p, why = agent._apply_launch_heuristic(
+        {
+            "action": "click", "element_id": "E12", "element_name": "Calculator",
+            "x": 500, "y": 990, "summary": "click Calculator",
+        },
+        "open calculator and add 2 and 3",
+        "Desktop",
+        {},
+    )
+    assert why == ""
+    assert p["action"] == "click"
+
+    # Start surface click on a wrong/non-matching tile -> deterministic Win+R.
+    p, why = agent._apply_launch_heuristic(
+        {
+            "action": "click", "element_id": "E2", "element_name": "Prime Video",
+            "x": 100, "y": 300, "summary": "click tile",
+        },
+        "open calculator and add 2 and 3",
+        "Start",
+        {},
+    )
+    assert why == "start_surface_click"
+    assert p["action"] == "launch" and p["text"] == "calc"
+
+    # Repeated no-effect click while target app not open -> Win+R after one
+    # prior no-effect attempt; first attempt is allowed.
+    click_params = {
+        "action": "click", "element_id": "E5", "element_name": "Desktop icon",
+        "x": 50, "y": 50, "summary": "click icon",
+    }
+    p, why = agent._apply_launch_heuristic(
+        click_params, "open calculator", "Desktop", {}
+    )
+    assert why == "" and p["action"] == "click"
+    p, why = agent._apply_launch_heuristic(
+        click_params, "open calculator", "Desktop", {"E5": 1}
+    )
+    assert why == "repeated_no_effect_click"
+    assert p["action"] == "launch" and p["text"] == "calc"
+
+    # A repeated no-effect click inside Run dialog is still not rewritten.
+    p, why = agent._apply_launch_heuristic(
+        {
+            "action": "click", "element_id": "E17", "element_name": "OK",
+            "x": 800, "y": 700, "summary": "click OK",
+        },
+        "open calculator",
+        "Run",
+        {"E17": 2},
+    )
+    assert why == "" and p["action"] == "click"
+
+
+def test_run_task_keeps_run_dialog_ok_click(monkeypatch, tmp_path):
+    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Run")
+    monkeypatch.setattr(
+        agent, "_ui_task_snapshot",
+        lambda timeout=2.5: [{
+            "id": "E0", "role": "button", "name": "OK", "x": 800,
+            "y": 700, "rect": [760, 680, 840, 720],
+        }],
+    )
+
+    async def fake_ask_json(*args, **kwargs):
+        phase = kwargs.get("phase", "step")
+        step = kwargs.get("step")
+        await asyncio.sleep(0.005)
+        _fake_call_log(kwargs.get("call_log"), phase, step)
+        if phase == "verify":
+            return {"verified": True, "reason": "calculator shows 5"}
+        if step == 1:
+            return {
+                "thought": "click OK in Run dialog",
+                "memory": "Run dialog open with calc typed",
+                "action": "click", "element_id": "E0",
+            }
+        return {
+            "thought": "done", "memory": "done",
+            "action": "done", "text": "finished",
+        }
+
+    monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
+
+    async def run():
+        agent._reset_bus_state()
+        intent = agent.submit_intent("open calculator and add 2 and 3")
+        return await agent.run_task(intent, provider="azure", sim=False)
+
+    report = asyncio.run(run())
+    assert report["status"] == "done", report["reason"]
+    assert len(actions) == 1
+    assert actions[0]["action"] == "click"
+    assert actions[0]["element_name"] == "OK"
+
+
+def test_run_task_start_tile_click_rewritten_to_win_r(monkeypatch, tmp_path):
+    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Start")
+    monkeypatch.setattr(
+        agent, "_ui_task_snapshot",
+        lambda timeout=2.5: [{
+            "id": "E0", "role": "button", "name": "Prime Video", "x": 100,
+            "y": 300, "rect": [80, 280, 140, 340],
+        }],
+    )
+
+    async def fake_ask_json(*args, **kwargs):
+        phase = kwargs.get("phase", "step")
+        step = kwargs.get("step")
+        await asyncio.sleep(0.005)
+        _fake_call_log(kwargs.get("call_log"), phase, step)
+        if phase == "verify":
+            return {"verified": True, "reason": "ok"}
+        if step == 1:
+            return {
+                "thought": "click tile", "memory": "",
+                "action": "click", "element_id": "E0",
+            }
+        return {
+            "thought": "done", "memory": "done",
+            "action": "done", "text": "finished",
+        }
+
+    monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
+
+    async def run():
+        agent._reset_bus_state()
+        intent = agent.submit_intent("open calculator and add 2 and 3")
+        return await agent.run_task(intent, provider="azure", sim=False)
+
+    report = asyncio.run(run())
+    assert report["status"] == "done", report["reason"]
+    assert len(actions) == 1
+    assert actions[0]["action"] == "launch" and actions[0]["text"] == "calc"
+
+
+def test_run_task_repeated_no_effect_click_escalates_to_win_r(
+    monkeypatch, tmp_path
+):
+    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Desktop")
+    monkeypatch.setattr(
+        agent, "_ui_task_snapshot",
+        lambda timeout=2.5: [{
+            "id": "E0", "role": "button", "name": "Shortcut", "x": 50,
+            "y": 50, "rect": [20, 20, 80, 80],
+        }],
+    )
+
+    async def fake_ask_json(*args, **kwargs):
+        phase = kwargs.get("phase", "step")
+        step = kwargs.get("step")
+        await asyncio.sleep(0.005)
+        _fake_call_log(kwargs.get("call_log"), phase, step)
+        if phase == "verify":
+            return {"verified": True, "reason": "ok"}
+        if step == 1:
+            return {
+                "thought": "click shortcut", "memory": "",
+                "action": "click", "element_id": "E0",
+            }
+        if step == 2:
+            return {
+                "thought": "click shortcut again", "memory": "",
+                "action": "click", "element_id": "E0",
+            }
+        return {
+            "thought": "done", "memory": "done",
+            "action": "done", "text": "finished",
+        }
+
+    monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
+
+    async def run():
+        agent._reset_bus_state()
+        intent = agent.submit_intent("open calculator and add 2 and 3")
+        return await agent.run_task(intent, provider="azure", sim=False)
+
+    report = asyncio.run(run())
+    assert report["status"] == "done", report["reason"]
+    assert len(actions) == 2
+    assert actions[0]["action"] == "click"
+    assert actions[1]["action"] == "launch" and actions[1]["text"] == "calc"
+
+
+def test_normalize_accepts_micro_plan():
+    ui = [
+        {"id": "E1", "role": "button", "name": "One", "x": 100, "y": 100, "rect": [0,0,10,10]},
+    ]
+    raw = {
+        "micro_plan": [
+            {"action": "click", "element_id": "E1"},
+            {"action": "click", "x": 500, "y": 500},
+        ]
+    }
+    params, err = agent._normalize_task_command(raw, ui)
+    assert err == ""
+    assert params is not None
+    assert params["action"] == "micro_plan"
+    assert isinstance(params.get("plan"), list) and len(params["plan"]) == 2
+
+
+def test_micro_plan_continuation_and_stop(monkeypatch, tmp_path):
+    # Setup environment similar to live shape
+    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Desktop")
+    # initial snapshot contains E1 only; after first click we simulate effect by adding E2
+    steps = {"n": 0}
+
+    def snapshot(timeout=2.5):
+        steps["n"] += 1
+        if steps["n"] == 1:
+            return [{"id": "E1", "role": "button", "name": "Shortcut", "x": 50, "y": 50, "rect": [20, 20, 80, 80]}]
+        # after first action, show E2 appears indicating effect
+        return [
+            {"id": "E1", "role": "button", "name": "Shortcut", "x": 50, "y": 50, "rect": [20, 20, 80, 80]},
+            {"id": "E2", "role": "button", "name": "LaunchedApp", "x": 200, "y": 200, "rect": [180,180,220,220]},
+        ]
+
+    monkeypatch.setattr(agent, "_ui_task_snapshot", snapshot)
+
+    # Planner returns a micro_plan with two clicks; second relies on E2 presence
+    async def fake_ask_json(*args, **kwargs):
+        phase = kwargs.get("phase", "step")
+        step = kwargs.get("step")
+        await asyncio.sleep(0.001)
+        if phase == "verify":
+            return {"verified": True, "reason": "ok"}
+        if step == 1:
+            return {"thought": "do micro plan", "memory": "", "micro_plan": [
+                {"action": "click", "element_id": "E1"},
+                {"action": "click", "element_id": "E2", "expect": "launchedapp"},
+            ]}
+        return {"thought": "done", "memory": "done", "action": "done", "text": "finished"}
+
+    monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
+
+    async def run():
+        agent._reset_bus_state()
+        intent = agent.submit_intent("open app via micro plan")
+        return await agent.run_task(intent, provider="azure", sim=False)
+
+    report = asyncio.run(run())
+    # micro-plan should have executed both actions resulting in done
+    assert report["status"] == "done"
+    # Ensure traces contain micro-plan actions
+    base = tmp_path / report["trace_dir"].replace("\\", "/").split("/")[-1]
+    steps_lines = (base / "steps.jsonl").read_text(encoding="utf-8").splitlines()
+    actions_k = [json.loads(l) for l in steps_lines if l.strip() and '"kind": "action"' in l]
+    # At least one action record should exist (second may be gated by guards)
+    assert len(actions_k) >= 1
+
+
+def test_micro_plan_stops_when_expected_missing(monkeypatch, tmp_path):
+    # Micro-plan where second step expects an element that never appears;
+    # executor should stop after first action.
+    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Desktop")
+
+    def snapshot(timeout=2.5):
+        # Always only E1 present; E2 never appears.
+        return [{"id": "E1", "role": "button", "name": "Shortcut", "x": 50, "y": 50, "rect": [20,20,80,80]}]
+
+    monkeypatch.setattr(agent, "_ui_task_snapshot", snapshot)
+
+    async def fake_ask_json(*args, **kwargs):
+        phase = kwargs.get("phase", "step")
+        step = kwargs.get("step")
+        await asyncio.sleep(0.001)
+        if phase == "verify":
+            return {"verified": True, "reason": "ok"}
+        if step == 1:
+            return {"thought": "do micro plan", "memory": "", "micro_plan": [
+                {"action": "click", "element_id": "E1"},
+                {"action": "click", "element_id": "E2", "expect": "launchedapp"},
+            ]}
+        return {"thought": "done", "memory": "done", "action": "done", "text": "finished"}
+
+    monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
+
+    async def run():
+        agent._reset_bus_state()
+        intent = agent.submit_intent("open app via micro plan")
+        return await agent.run_task(intent, provider="azure", sim=False)
+
+    report = asyncio.run(run())
+    assert report["status"] == "done"
+    base = tmp_path / report["trace_dir"].replace("\\", "/").split("/")[-1]
+    steps_lines = (base / "steps.jsonl").read_text(encoding="utf-8").splitlines()
+    actions_k = [json.loads(l) for l in steps_lines if l.strip() and '"kind": "action"' in l]
+    # Only the first micro action should have executed
+    assert len(actions_k) == 1

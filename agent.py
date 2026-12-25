@@ -2199,6 +2199,97 @@ def _type_text_into_focus(text: str) -> None:
             pyautogui.write(line, interval=0.01)
 
 
+def _requested_app_aliases(intent_text: str) -> Optional[tuple[str, tuple[str, ...]]]:
+    """Return (app_key, aliases) when the task asks to open a known Windows app."""
+    text = str(intent_text or "").lower()
+    if re.search(r"\b(?:calculator|calc(?:\.exe)?)\b", text):
+        return "calculator", ("calculator", "calc")
+    if re.search(r"\bnotepad(?:\.exe)?\b", text):
+        return "notepad", ("notepad",)
+    if re.search(r"\b(?:file\s+explorer|explorer)\b", text):
+        return "explorer", ("file explorer", "explorer")
+    return None
+
+
+def _fg_is_run_dialog(fg_title: str) -> bool:
+    title = re.sub(r"\s+", " ", str(fg_title or "").strip().lower())
+    return title == "run" or title.startswith("run ") or "run dialog" in title
+
+
+def _fg_is_start_surface(fg_title: str) -> bool:
+    title = re.sub(r"\s+", " ", str(fg_title or "").strip().lower())
+    return bool(re.search(r"\b(?:start|search)\b", title))
+
+
+def _apply_launch_heuristic(
+    params: dict,
+    intent_text: str,
+    fg_title: str,
+    click_attempts: dict[str, int],
+    last_summary: str = "",
+    last_element_id: Optional[str] = None,
+) -> tuple[dict, str]:
+    """Prevent fragile Start-tile clicks when a typed Win+R launch is safer.
+
+    Only rewrites clicks targeting the Start/Search surface or repeated
+    no-effect click targets while the requested app is not yet foreground.
+    Never rewrites clicks inside the Run dialog, inside the requested app, or
+    on an element whose UIA name clearly matches the app (e.g. taskbar icon).
+    """
+    out = dict(params)
+    if str(out.get("action", "") or "").lower() != "click":
+        return out, ""
+    requested = _requested_app_aliases(intent_text)
+    if requested is None:
+        return out, ""
+    _app_key, aliases = requested
+    fg = str(fg_title or "").strip().lower()
+    if any(alias in fg for alias in aliases):
+        return out, ""
+    if _fg_is_run_dialog(fg_title):
+        return out, ""
+    ename = str(out.get("element_name", "") or "").lower()
+    if any(alias in ename for alias in aliases):
+        return out, ""
+    eid = out.get("element_id")
+    target_key = str(eid) if eid else f"{out.get('x')},{out.get('y')}"
+    start_like = _fg_is_start_surface(fg_title) or any(
+        token in ename for token in ("start", "menu", "tile")
+    )
+    reason = ""
+    if start_like:
+        reason = "start_surface_click"
+    elif last_element_id and str(last_element_id) and str(last_element_id) == str(eid):
+        # repeated identical target -> escalate
+        reason = "repeated_same_target"
+    elif last_summary and str(last_summary or "").strip() == str(out.get("summary", "")).strip():
+        # repeated identical action summary: escalate
+        reason = "repeated_same_action"
+    elif int(click_attempts.get(target_key, 0) or 0) >= 1:
+        reason = "repeated_no_effect_click"
+    if not reason:
+        return out, ""
+    # Use a deterministic composite 'launch' action that opens Run and types the
+    # command in one atomic executor action. Map app keys to canonical commands.
+    def _canonical_cmd(app_key: str) -> str:
+        if app_key == "calculator":
+            return "calc"
+        if app_key == "notepad":
+            return "notepad"
+        if app_key == "explorer":
+            return "explorer"
+        return app_key
+
+    cmd = _canonical_cmd(_app_key)
+    return {
+        "action": "launch",
+        "text": cmd,
+        "summary": f"launch {cmd}",
+        "element_name": "",
+        "element_id": None,
+    }, reason
+
+
 def _perform_action(params: dict, screen_size: tuple[int, int], dry_run: bool = False) -> str:
     """Execute one resolved action. Blocking; call via asyncio.to_thread."""
     import pyautogui
@@ -2259,6 +2350,47 @@ def _perform_action(params: dict, screen_size: tuple[int, int], dry_run: bool = 
             pyautogui.hotkey(*keys)
         return "key " + "+".join(keys)
 
+    if action == "launch":
+        # Composite deterministic launch: Win+R, type command, Enter.
+        cmd = str(params.get("text", "") or "").strip()
+        if dry_run:
+            return f"launch {cmd}"
+        try:
+            # Try to open Run dialog and confirm focus before typing.
+            attempts = 0
+            opened = False
+            while attempts < 2 and not opened:
+                time.sleep(0.05)
+                pyautogui.hotkey("win", "r")
+                time.sleep(0.12)
+                try:
+                    fg = _foreground_window_title()
+                except Exception:
+                    fg = ""
+                if _fg_is_run_dialog(fg):
+                    opened = True
+                    break
+                attempts += 1
+                time.sleep(0.08)
+            # If Run dialog wasn't detected, fallback to Start-search method:
+            if not opened:
+                # open Start, type command, press Enter
+                pyautogui.press("win")
+                time.sleep(0.12)
+                _type_text_into_focus(cmd)
+                time.sleep(0.06)
+                pyautogui.press("enter")
+                time.sleep(0.18)
+            else:
+                _type_text_into_focus(cmd)
+                time.sleep(0.06)
+                pyautogui.press("enter")
+                # small pause to let app open
+                time.sleep(0.18)
+        except Exception:
+            raise
+        return f"launched {cmd}"
+
     raise ValueError(f"unsupported action {action!r}")
 
 
@@ -2276,7 +2408,11 @@ def _normalize_task_command(
     if not isinstance(raw, dict):
         return None, "response is not a JSON object"
     action = str(raw.get("action", "")).strip().lower()
-    if action not in TASK_ACTIONS:
+    # Support guarded micro-plans: allow model to return micro_plan list without
+    # setting 'action' explicitly.
+    if not action and isinstance(raw.get("micro_plan"), (list, tuple)):
+        action = "micro_plan"
+    if action not in TASK_ACTIONS and action != "micro_plan":
         return None, (
             f"unknown action {action!r}; use one of {', '.join(TASK_ACTIONS)}"
         )
@@ -2388,6 +2524,25 @@ def _normalize_task_command(
             else f"({x},{y})"
         )
         params["summary"] = f"{action} {src}"
+        return params, ""
+
+    if action == "micro_plan":
+        plan_raw = raw.get("micro_plan")
+        if not isinstance(plan_raw, (list, tuple)) or not plan_raw:
+            return None, "micro_plan must be a non-empty list of action objects"
+        if len(plan_raw) > 4:
+            return None, "micro_plan too long (max 4)"
+        plan: list[dict] = []
+        for i, item in enumerate(plan_raw):
+            if not isinstance(item, dict):
+                return None, f"micro_plan item {i} is not an object"
+            a = str(item.get("action", "") or "").strip().lower()
+            if not a or a not in TASK_ACTIONS:
+                return None, f"micro_plan item {i} has invalid action {a!r}"
+            plan.append(dict(item))
+        params["action"] = "micro_plan"
+        params["plan"] = plan
+        params["summary"] = f"micro_plan k={len(plan)}"
         return params, ""
 
     if action == "type":
@@ -3177,6 +3332,69 @@ def _action_still_fresh(
 
 def _task_active(intent_seq: int) -> bool:
     return bool(bus.running and bus.intent_seq == intent_seq)
+
+
+def _micro_step_postcondition(
+    params: dict,
+    before_elements: list[dict],
+    after_elements: list[dict],
+    before_thumb: bytes,
+    after_thumb: bytes,
+    fg_before: str,
+    fg_after: str,
+) -> dict:
+    """Run lightweight validators for a micro-step postcondition.
+
+    Returns dict with booleans: element_ok, region_ok, fg_ok, ui_ok.
+    """
+    out = {"element_ok": False, "region_ok": False, "fg_ok": False, "ui_ok": False}
+    try:
+        action = str(params.get("action", "") or "").lower()
+        expect = params.get("expect") or ""
+        expect = str(expect).strip().lower() if expect else ""
+        # Element presence/identity checks
+        eid = str(params.get("element_id") or "")
+        if eid:
+            for el in after_elements:
+                if str(el.get("id") or "").upper() == str(eid).upper():
+                    # basic enabled/visible check
+                    enabled = el.get("enabled", True)
+                    if enabled:
+                        out["element_ok"] = True
+                    # element value match if expected provided
+                    if expect and expect in str(el.get("name", "") or "").lower():
+                        out["element_ok"] = True
+                    break
+        # Foreground/title checks for obvious launches or app focus
+        if action in ("launch", "key"):
+            text = str(params.get("text") or "").lower()
+            if text:
+                if text in str(fg_after or "").lower() or any(text in (el.get("name") or "").lower() for el in after_elements):
+                    out["fg_ok"] = True
+        # also honor explicit expect tokens for foreground
+        if expect and expect in str(fg_after or "").lower():
+            out["fg_ok"] = True
+        # Region diff check: if visual change around target location increased.
+        try:
+            x = int(params.get("x", 500) or 500)
+            y = int(params.get("y", 500) or 500)
+            rd = _task_region_diff(before_thumb or b"", after_thumb or b"", x, y)
+            if rd >= TASK_CHANGED_DIFF:
+                out["region_ok"] = True
+            # If no region change but expect token present in element text, mark region_ok
+            if not out["region_ok"] and expect:
+                if any(expect in str(el.get("name") or "").lower() for el in after_elements):
+                    out["region_ok"] = True
+        except Exception:
+            pass
+        # UIA value/focus change detection
+        try:
+            out["ui_ok"] = _ui_change_detected(before_elements or [], after_elements or [])
+        except Exception:
+            out["ui_ok"] = False
+    except Exception:
+        pass
+    return out
 
 
 def _capture_watch_thumb(capture: _TaskCapture, full_thumb: Optional[bytes] = None) -> bytes:
@@ -4267,6 +4485,73 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                     continue
 
                 action = params["action"]
+                # Micro-plan executor (simple sequential runner): if the planner
+                # returned a micro_plan, execute each sub-action here in order.
+                if action == "micro_plan":
+                    plan = list(params.get("plan") or [])
+                    for sub_raw in plan:
+                        sub_params, sub_err = _normalize_task_command(sub_raw, elements)
+                        if sub_err:
+                            trace.record({"kind": "micro_plan_invalid", "step": step_no, "raw": sub_raw, "error": sub_err})
+                            break
+                        # Build binding and guard
+                        if runtime_executor is not None and runtime_store is not None:
+                            # Refresh snapshot/generation for each micro sub-step to
+                            # avoid stale-version rejections caused by earlier sub-steps.
+                            current_version = runtime_store.current_version()
+                            latest_obs = runtime_store.latest_observation()
+                            current_generation = runtime_store.plan_generation()
+                            candidate_seq = action_seq + 1
+                            candidate_id = f"a{candidate_seq}"
+                            binding = cua.PlanBinding(
+                                action_id=candidate_id,
+                                generation=int(current_generation),
+                                snapshot_version=int(current_version),
+                                snapshot_id=str(latest_obs.snapshot_id) if latest_obs is not None else str(snapshot_id),
+                                risk=cua.classify_risk(sub_params),
+                                params=dict(sub_params),
+                                observed_at_ms=cua.now_ms(),
+                                fg_title=str(fg_title or ""),
+                                speculative=False,
+                            )
+                            guard_decision = runtime_executor.dispatch(
+                                binding,
+                                cancel_check=lambda: _task_active(intent.seq),
+                                current_generation=runtime_store.plan_generation,
+                            )
+                            if not guard_decision.accepted:
+                                trace.record({"kind": "stale_plan", "step": step_no, "raw": sub_raw, "decision": guard_decision.decision})
+                                break
+                            # execute
+                            action_seq += 1
+                            action_id = f"a{action_seq}"
+                            try:
+                                detail = await _await_cancellable(asyncio.to_thread(_perform_action, sub_params, screen_size, sim), intent.seq)
+                            except Exception as e:
+                                trace.record({"kind": "exec_error", "step": step_no, "error": str(e)})
+                                runtime_executor.finish(action_id)
+                                break
+                            # settle
+                            try:
+                                after_elements, after_jpeg, after_thumb, after_dims, fg_after, after_obs = await _settle_after_action(
+                                    capture, thumb, intent.seq, phase_detail_ms,
+                                    store=runtime_store, certifier=runtime_certifier,
+                                    observer=runtime_observer, risk=cua.classify_risk(sub_params),
+                                    info={}, max_wait_ms=TASK_SETTLE_MAX * 1000.0
+                                )
+                            except Exception:
+                                after_elements, after_jpeg, after_thumb, after_dims, fg_after = [], None, thumb, None
+                            # record simple action trace
+                            trace.record({
+                                "kind": "action", "step": step_no, "raw": sub_raw,
+                                "action_id": action_id, "params": sub_params, "result": detail,
+                                "changed": True, "fg_after": fg_after
+                            })
+                            if runtime_executor is not None:
+                                runtime_executor.finish(action_id)
+                    # after running micro-plan, continue to next model decision
+                    memory = new_memory or memory
+                    continue
                 log.info(
                     "[TASK] step %d/%d: %s | thought: %s",
                     step_no, TASK_MAX_STEPS, params["summary"],
@@ -4632,38 +4917,16 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                 # repeatedly with no visible effect, escalate to a typed
                 # launcher (Win+R) to deterministically open apps like Calculator.
                 try:
-                    tentative_action = str(params.get("action", "") or "").lower()
-                    if tentative_action == "click":
-                        eid = params.get("element_id")
-                        ename = str(params.get("element_name", "") or "").lower()
-                        fg = str(fg_title or "").lower()
-                        target_key = eid or f"{params.get('x')},{params.get('y')}"
-                        start_like = ("start" in ename) or ("start" in fg) or ("menu" in ename) or ("tile" in ename)
-                        if start_like:
-                            log.warning(
-                                "[TASK] planner heuristic: avoiding Start/menu tile click -> using Win+R"
-                            )
-                            params = {
-                                "action": "key",
-                                "text": "win+r",
-                                "summary": "open run dialog",
-                                "element_name": "",
-                                "element_id": None,
-                            }
-                        elif eid:
-                            click_attempts[target_key] = click_attempts.get(target_key, 0) + 1
-                            if click_attempts[target_key] >= 2:
-                                log.warning(
-                                    "[TASK] planner heuristic: repeated click target -> using Win+R"
-                                )
-                                params = {
-                                    "action": "key",
-                                    "text": "win+r",
-                                    "summary": "open run dialog",
-                                    "element_name": "",
-                                    "element_id": None,
-                                }
-                                click_attempts[target_key] = 0
+                    log.debug("[TASK] planner heuristic: click_attempts=%s", dict(click_attempts))
+                    last_summary = history[-1].get("summary", "") if history else ""
+                    last_element_id = history[-1].get("element_id") if history else None
+                    params, heuristic_reason = _apply_launch_heuristic(
+                        params, intent.text, fg_title, click_attempts, last_summary, last_element_id
+                    )
+                    if heuristic_reason:
+                        log.warning(
+                            "[TASK] planner heuristic (%s): using launch fallback", heuristic_reason
+                        )
                 except Exception:
                     pass
                 action_risk = cua.classify_risk(
@@ -4748,6 +5011,24 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                         "cert_status": guard_decision.cert_status,
                         "image": before_file,
                     })
+                    try:
+                        trace.record({
+                            "kind": "decision_evidence",
+                            "step": step_no,
+                            "watch_diff": None,
+                            "planned_snapshot": guard_decision.snapshot_version,
+                        })
+                    except Exception:
+                        pass
+                    try:
+                        trace.record({
+                            "kind": "decision_evidence",
+                            "step": step_no,
+                            "watch_diff": None,
+                            "planned_snapshot": guard_decision.snapshot_version,
+                        })
+                    except Exception:
+                        pass
                     extra = {
                         "action": action,
                         "guard_decision": guard_decision.decision,

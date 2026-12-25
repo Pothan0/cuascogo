@@ -262,6 +262,7 @@ class StateStore:
         self._mixed_commits = 0
         self._event_kinds: dict[str, int] = {}
         self._dispatch_seq = 0
+        self._suppress_commits_until = 0.0
 
     # ---- observer/lifecycle -------------------------------------------------
     def set_observer(self, enabled: bool, alive: Optional[bool] = None) -> None:
@@ -519,6 +520,7 @@ class StateStore:
                     and at - last_activity >= commit_quiet_ms
                     and at - last_event >= event_grace_ms
                     and self._stable_samples >= 2
+                    and at >= getattr(self, "_suppress_commits_until", 0.0)
                 ):
                     # Defer background commits that would advance plan_generation
                     # while an action is pending. Frequent observer-driven commits
@@ -713,6 +715,16 @@ class StateStore:
             if self._observer_enabled:
                 self._stable_samples = 0
             self._last_change_ms = at
+            # Suppress observer-driven background commits for a short window
+            # after dispatch to avoid generation bumps during the planner's
+            # decision/dispatch window.
+            # Short suppress window to avoid immediate generation bumps while
+            # the action is being dispatched; keep small so tests/real effects
+            # that settle within a few hundred ms still commit.
+            try:
+                self._suppress_commits_until = at + 80.0
+            except Exception:
+                self._suppress_commits_until = at
 
     def clear_action(self, action_id: Optional[str] = None) -> None:
         with self._lock:
@@ -1266,38 +1278,68 @@ class SingleWriterExecutor:
                     )
                 else:
                     current_version = self.store.current_version()
-                    if current_version != int(binding.snapshot_version):
-                        decision, reason = "stale_version", (
-                            f"plan v{binding.snapshot_version} != current v{current_version}"
+                    # Fetch the planned observation (if retained) while holding lock
+                    obs = self.store.get_observation(int(binding.snapshot_version))
+                    if obs is None:
+                        decision, reason = "stale_evicted", (
+                            f"observation v{binding.snapshot_version} not retained"
+                        )
+                    elif not obs.complete:
+                        decision, reason = "incomplete_observation", (
+                            "plan snapshot has no full screenshot/UIA observation"
+                        )
+                    elif not obs.coherent:
+                        decision, reason = "incoherent_observation", (
+                            "plan snapshot was mixed/incoherent during collection"
                         )
                     else:
-                        obs = self.store.get_observation(
-                            int(binding.snapshot_version)
+                        # If the store version advanced since the snapshot, attempt a
+                        # quick fingerprint check with a fresh thumbnail to allow
+                        # dispatch when the relevant target region is unchanged.
+                        if current_version != int(binding.snapshot_version):
+                            # Try a quick fingerprint check: if the planned region
+                            # matches the current fresh thumbnail, allow dispatch
+                            # as long as the semantic generation is still current.
+                            try:
+                                ok, why, fdet = self._check_target(
+                                    obs, binding.params
+                                )
+                                details.update(fdet)
+                                if not ok:
+                                    decision, reason = "stale_version", (
+                                        f"plan v{binding.snapshot_version} != current v{current_version}"
+                                    )
+                                    # fall through to final decision
+                                else:
+                                    # fingerprint ok; continue to generation check
+                                    pass
+                            except Exception:
+                                decision, reason = "stale_version", (
+                                    f"plan v{binding.snapshot_version} != current v{current_version}"
+                                )
+                        # Continue with generation check below (may be revalidated after
+                        # a fingerprint probe).
+                        gen_now = (
+                            current_generation()
+                            if current_generation is not None
+                            else self.store.plan_generation()
                         )
-                        if obs is None:
-                            decision, reason = "stale_evicted", (
-                                f"observation v{binding.snapshot_version} not retained"
-                            )
-                        elif not obs.complete:
-                            decision, reason = "incomplete_observation", (
-                                "plan snapshot has no full screenshot/UIA observation"
-                            )
-                        elif not obs.coherent:
-                            decision, reason = "incoherent_observation", (
-                                "plan snapshot was mixed/incoherent during collection"
-                            )
-                        else:
-                            gen_now = (
-                                current_generation()
-                                if current_generation is not None
-                                else self.store.plan_generation()
-                            )
-                            if int(binding.generation) != int(gen_now):
+                        if int(binding.generation) != int(gen_now):
+                            # If the store version advanced since the snapshot,
+                            # prefer reporting stale_version (CAS mismatch)
+                            # rather than superseded_generation which is used
+                            # when a UI event changed the plan_generation without
+                            # advancing the committed version.
+                            if current_version != int(binding.snapshot_version):
+                                decision, reason = "stale_version", (
+                                    f"plan v{binding.snapshot_version} != current v{current_version}"
+                                )
+                            else:
                                 decision, reason = "superseded_generation", (
                                     f"generation {binding.generation} is no longer "
                                     f"current ({gen_now})"
                                 )
-                            else:
+                        else:
                                 ok, why, fdet = self._check_target(
                                     obs, binding.params
                                 )
