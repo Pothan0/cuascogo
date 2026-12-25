@@ -1,0 +1,56 @@
+[
+  {
+    "model": "gpt-4.1-mini",
+    "ok": true,
+    "latency_ms": 12017.2,
+    "usage": {
+      "input_tokens": 15,
+      "output_tokens": 10,
+      "total_tokens": 25,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    }
+  },
+  {
+    "model": "gpt-4.1-nano",
+    "ok": false,
+    "latency_ms": 191.5,
+    "error": "NotFoundError: Error code: 404 - {'error': {'type': 'invalid_request_error', 'code': 'DeploymentNotFound', 'message': 'The API deployment for this resource does not exist. If "
+  },
+  {
+    "model": "gpt-4o-mini",
+    "ok": false,
+    "latency_ms": 325.1,
+    "error": "NotFoundError: Error code: 404 - {'error': {'type': 'invalid_request_error', 'code': 'DeploymentNotFound', 'message': 'The API deployment for this resource does not exist. If "
+  },
+  {
+    "model": "gpt-4.1",
+    "ok": false,
+    "latency_ms": 226.1,
+    "error": "NotFoundError: Error code: 404 - {'error': {'type': 'invalid_request_error', 'code': 'DeploymentNotFound', 'message': 'The API deployment for this resource does not exist. If "
+  },
+  {
+    "model": "gpt-5-nano",
+    "ok": true,
+    "latency_ms": 1282.2,
+    "usage": {
+      "input_tokens": 14,
+      "output_tokens": 0,
+      "total_tokens": 14,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    }
+  },
+  {
+    "model": "gpt-5-mini",
+    "ok": false,
+    "latency_ms": 242.9,
+    "error": "NotFoundError: Error code: 404 - {'error': {'type': 'invalid_request_error', 'code': 'DeploymentNotFound', 'message': 'The API deployment for this resource does not exist. If "
+  },
+  {
+    "model": "o4-mini",
+    "ok": false,
+    "latency_ms": 296.7,
+    "error": "NotFoundError: Error code: 404 - {'error': {'type': 'invalid_request_error', 'code': 'DeploymentNotFound', 'message': 'The API deployment for this resource does not exist. If "
+  }
+]

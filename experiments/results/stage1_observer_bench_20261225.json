@@ -1,0 +1,58 @@
+{
+  "ts": "2026-12-25 13:27:53",
+  "config": {
+    "active_fps": 20.0,
+    "idle_fps": 5.0,
+    "hooks_enabled": true,
+    "watch_grid": [
+      64,
+      36
+    ]
+  },
+  "capture_only_baseline": {
+    "wall_s": 2.001,
+    "process_cpu_s": 4.2812,
+    "process_one_core_pct": 214.01,
+    "observer_thread_cpu_s": 0.0,
+    "observer_thread_one_core_pct": null,
+    "samples": 0,
+    "effective_fps": 0.0
+  },
+  "active": {
+    "wall_s": 2.5,
+    "process_cpu_s": 4.2969,
+    "process_one_core_pct": 171.86,
+    "observer_thread_cpu_s": 0.1719,
+    "observer_thread_one_core_pct": 6.87,
+    "samples": 40,
+    "effective_fps": 16.0
+  },
+  "idle": {
+    "wall_s": 2.5,
+    "process_cpu_s": 7.4219,
+    "process_one_core_pct": 296.82,
+    "observer_thread_cpu_s": 0.0312,
+    "observer_thread_one_core_pct": 1.25,
+    "samples": 13,
+    "effective_fps": 5.2
+  },
+  "observer": {
+    "samples": 78,
+    "active_samples": 60,
+    "idle_samples": 18,
+    "errors": 0,
+    "hooks_installed": true,
+    "hook_events": 0,
+    "hook_filtered_events": 0,
+    "mean_sample_wall_ms": 1.44
+  },
+  "state": {
+    "version": 0,
+    "sample_count": 78,
+    "background_commits": 0,
+    "full_commits": 0,
+    "mixed_commits": 0,
+    "transitions_recorded": 0,
+    "max_transitions": 64
+  }
+}

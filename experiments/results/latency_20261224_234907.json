@@ -1,0 +1,1215 @@
+{
+  "meta": {
+    "deployment": "gpt-4.1-mini",
+    "effort": null,
+    "endpoint_style": "v1",
+    "rounds": 1,
+    "reps": 3,
+    "prompt_chars": 6924,
+    "image_bytes": {
+      "1600": 60227,
+      "1024": 29193,
+      "800": 19977
+    },
+    "note": "synthetic UI state; no desktop capture or input"
+  },
+  "records": [
+    {
+      "condition": "baseline_high1600",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136139.142389,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Starting to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 4406.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3264,
+        "output_tokens": 64,
+        "total_tokens": 3328,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "high1024",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136143.5504727,
+      "text": "{\"thought\":\"Click the Calculator button in the Start menu to open the Calculator app.\",\"memory\":\"Clicked Calculator button to open Calculator.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1771.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2784,
+        "output_tokens": 65,
+        "total_tokens": 2849,
+        "cached_input_tokens": 1664,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "high800",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136145.3225367,
+      "text": "{\"thought\":\"Click on the Calculator button to open the calculator app.\",\"memory\":\"Opening calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2363.6,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2396,
+        "output_tokens": 59,
+        "total_tokens": 2455,
+        "cached_input_tokens": 1664,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "low1600",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136147.6869905,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Starting task to open Calculator and perform calculation 12+8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1864.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2007,
+        "output_tokens": 71,
+        "total_tokens": 2078,
+        "cached_input_tokens": 1664,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "low1024",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136149.5523105,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app and start the calculation process.\",\"memory\":\"Opening Calculator app first step to calculate 12 + 8\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2441.6,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2007,
+        "output_tokens": 72,
+        "total_tokens": 2079,
+        "cached_input_tokens": 1664,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "text_only",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136151.9947135,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open Calculator app.\",\"memory\":\"Starting task: open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1409.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1745,
+        "output_tokens": 64,
+        "total_tokens": 1809,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "compact_low1024",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136153.4045587,
+      "text": "{\"thought\":\"Click on the Calculator button to open the calculator application.\",\"memory\":\"\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":345,\"y\":380,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2054.6,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 794,
+        "output_tokens": 55,
+        "total_tokens": 849,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "stream_high1600",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136155.45965,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Starting to open Calculator app as part of the task.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3157.9,
+      "ttft_ms": 3030.6,
+      "usage": {
+        "input_tokens": 3264,
+        "output_tokens": 69,
+        "total_tokens": 3333,
+        "cached_input_tokens": 2560,
+        "reasoning_tokens": 0
+      },
+      "streamed": true,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "chat_high1600",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136161.1396706,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Opening Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2762.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3290,
+        "output_tokens": 61,
+        "total_tokens": 3351,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "cache_long_prefix",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136163.9031162,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app as the next step toward calculating 12 + 8.\",\"memory\":\"Started task to open calculator and calculate 12 + 8. Clicked on Calculator button.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3195.6,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 6844,
+        "output_tokens": 84,
+        "total_tokens": 6928,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_high1600",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136167.099705,
+      "text": "{\"thought\":\"Click the Calculator app button to open the Calculator application.\",\"memory\":\"Clicked on the Calculator app button to start it.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2967.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 65,
+        "total_tokens": 3373,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_low1024",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136170.0889826,
+      "text": "{\"thought\":\"Click the Calculator button in search results to open the Calculator app.\",\"memory\":\"Ready to open Calculator from search.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2528.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2050,
+        "output_tokens": 64,
+        "total_tokens": 2114,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_text_only",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136172.694726,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app and proceed to calculation.\",\"memory\":\"Calculator must be opened to calculate 12 + 8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1558.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1789,
+        "output_tokens": 70,
+        "total_tokens": 1859,
+        "cached_input_tokens": 1152,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "new_client_fresh",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136174.271877,
+      "text": "{\"thought\":\"Click the Calculator app button to open the calculator, advancing towards the calculation task.\",\"memory\":\"Opening Calculator app from Start menu search results.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3414.4,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 69,
+        "total_tokens": 3377,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_largejpeg_high",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136178.6137812,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app.\",\"memory\":\"Clicking Calculator to open it\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 6894.9,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 61,
+        "total_tokens": 3369,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_manyel_high",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136186.2336826,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Currently in the Search window with Calculator button visible.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2522.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 4266,
+        "output_tokens": 68,
+        "total_tokens": 4334,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_live_scale_high",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136188.7784586,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Opening Calculator from search results to perform calculation.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 9735.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 4266,
+        "output_tokens": 67,
+        "total_tokens": 4333,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_live_scale_low",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136198.679091,
+      "text": "{\"thought\":\"Click the Calculator button from the search results to open it.\",\"memory\":\"Opening Calculator app to perform calculation.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 6931.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3009,
+        "output_tokens": 63,
+        "total_tokens": 3072,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_longprefix_high",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136205.7490413,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app and start the calculation task.\",\"memory\":\"Search window showed Calculator button available.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2547.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 6888,
+        "output_tokens": 66,
+        "total_tokens": 6954,
+        "cached_input_tokens": 4864,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_compact_low1024",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798136208.3140392,
+      "text": "{\"thought\":\"The search box currently contains 'calc 10', which is not correct for opening the calculator. I will clear the search box first to enter 'calculator'.\",\"memory\":\"\",\"action\":\"type\",\"element_id\":\"E1\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"{ctrl+a}{backspace}\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2489.4,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 800,
+        "output_tokens": 84,
+        "total_tokens": 884,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "type:E1"
+    },
+    {
+      "condition": "baseline_high1600",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136210.8841708,
+      "text": "{\"thought\":\"Click on the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Opening Calculator app from search results.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2385.0,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3264,
+        "output_tokens": 66,
+        "total_tokens": 3330,
+        "cached_input_tokens": 2560,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "high1024",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136213.2702527,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app as the first step in the task.\",\"memory\":\"Opening Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1978.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2784,
+        "output_tokens": 65,
+        "total_tokens": 2849,
+        "cached_input_tokens": 2304,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "high800",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136215.2490637,
+      "text": "{\"thought\":\"Launch the Calculator app by clicking its button in the search results.\",\"memory\":\"Starting task to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1823.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2396,
+        "output_tokens": 64,
+        "total_tokens": 2460,
+        "cached_input_tokens": 2048,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "low1600",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136217.073168,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app as the first step to perform the calculation.\",\"memory\":\"Starting to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2309.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2007,
+        "output_tokens": 68,
+        "total_tokens": 2075,
+        "cached_input_tokens": 1792,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "low1024",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136219.3834505,
+      "text": "{\"thought\":\"Click the Calculator app button to open the Calculator.\",\"memory\":\"Opening Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1821.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2007,
+        "output_tokens": 58,
+        "total_tokens": 2065,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "text_only",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136221.2052915,
+      "text": "{\"thought\":\"Click Calculator app button to open Calculator.\",\"memory\":\"Opening Calculator app to perform calculation.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1661.1,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1745,
+        "output_tokens": 59,
+        "total_tokens": 1804,
+        "cached_input_tokens": 1536,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "compact_low1024",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136222.8667994,
+      "text": "{\"thought\":\"I see the Calculator button in the search results. I will click it to open the Calculator app.\",\"memory\":\"User wants to open Calculator and calculate 12 + 8. The search shows the Calculator app button.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":345,\"y\":380,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3069.4,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 794,
+        "output_tokens": 85,
+        "total_tokens": 879,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "stream_high1600",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136225.936941,
+      "text": "{\"thought\":\"Click the Calculator button in the Start menu to open the Calculator app.\",\"memory\":\"Starting to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3180.4,
+      "ttft_ms": 2745.5,
+      "usage": {
+        "input_tokens": 3264,
+        "output_tokens": 64,
+        "total_tokens": 3328,
+        "cached_input_tokens": 2560,
+        "reasoning_tokens": 0
+      },
+      "streamed": true,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "chat_high1600",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136231.776749,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Opening Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2965.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3290,
+        "output_tokens": 61,
+        "total_tokens": 3351,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "cache_long_prefix",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136234.7436137,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app and start the calculation.\",\"memory\":\"Clicked Calculator button to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3685.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 6844,
+        "output_tokens": 66,
+        "total_tokens": 6910,
+        "cached_input_tokens": 6144,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_high1600",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136238.4302258,
+      "text": "{\"thought\":\"Click the Calculator button in the Start menu to open the Calculator app.\",\"memory\":\"Calculator app button clicked to open app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2678.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 66,
+        "total_tokens": 3374,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_low1024",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136241.1282954,
+      "text": "{\"thought\":\"Click on the Calculator button to open the Calculator app.\",\"memory\":\"Opening Calculator app to perform calculation 12 + 8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1887.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2050,
+        "output_tokens": 67,
+        "total_tokens": 2117,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_text_only",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136243.102941,
+      "text": "{\"thought\":\"Click the Calculator app button in the search results to open it.\",\"memory\":\"Search box shows 'calc 13'; ready to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1694.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1789,
+        "output_tokens": 71,
+        "total_tokens": 1860,
+        "cached_input_tokens": 1152,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "new_client_fresh",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136244.8154893,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app and proceed with the calculation.\",\"memory\":\"Clicked Calculator button in search results to open app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3009.0,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 69,
+        "total_tokens": 3377,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_largejpeg_high",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136248.7526884,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the app.\",\"memory\":\"Ready to open Calculator from search results.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 8040.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 65,
+        "total_tokens": 3373,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_manyel_high",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136256.9639409,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Ready to open Calculator to perform calculation.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2905.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 4266,
+        "output_tokens": 66,
+        "total_tokens": 4332,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_live_scale_high",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136259.8918452,
+      "text": "{\"thought\":\"Click the Calculator app button to open the Calculator.\",\"memory\":\"Search window open with Calculator app button visible.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 8480.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 4266,
+        "output_tokens": 63,
+        "total_tokens": 4329,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_live_scale_low",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136268.5381486,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app as next step to perform calculation.\",\"memory\":\"Opened Start menu search; now clicking Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 8135.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3009,
+        "output_tokens": 70,
+        "total_tokens": 3079,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_longprefix_high",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136276.8307638,
+      "text": "{\"thought\":\"Click the Calculator button in Search results to open the Calculator app.\",\"memory\":\"Clicked Calculator button in Search results to open Calculator.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2646.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 6888,
+        "output_tokens": 67,
+        "total_tokens": 6955,
+        "cached_input_tokens": 4864,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_compact_low1024",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798136279.4936843,
+      "text": "{\"thought\":\"Clear the search box and type 'calculator' to open the Calculator app directly.\",\"memory\":\"The search box currently contains 'calc 20'. I need to clear and retype to find Calculator.\",\"action\":\"type\",\"element_id\":\"E1\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"calculator\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2461.1,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 800,
+        "output_tokens": 83,
+        "total_tokens": 883,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "type:E1"
+    },
+    {
+      "condition": "baseline_high1600",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136282.0206122,
+      "text": "{\"thought\":\"Click the Calculator button to open the calculator app as the first step to perform the calculation.\",\"memory\":\"Starting to open calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3203.9,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3264,
+        "output_tokens": 68,
+        "total_tokens": 3332,
+        "cached_input_tokens": 2560,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "high1024",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136285.2254546,
+      "text": "{\"thought\":\"Click the Calculator app button to open the Calculator.\",\"memory\":\"Opening Calculator app to perform calculation 12 + 8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2663.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2784,
+        "output_tokens": 66,
+        "total_tokens": 2850,
+        "cached_input_tokens": 2304,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "high800",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136287.8899438,
+      "text": "{\"thought\":\"Click the Calculator button from the search results to open the Calculator app.\",\"memory\":\"Opened Calculator app next step to perform calculation.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2377.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2396,
+        "output_tokens": 67,
+        "total_tokens": 2463,
+        "cached_input_tokens": 2048,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "low1600",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136290.2683244,
+      "text": "{\"thought\":\"Click the Calculator app button to open the Calculator application.\",\"memory\":\"Starting task to open Calculator and calculate 12+8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2865.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2007,
+        "output_tokens": 67,
+        "total_tokens": 2074,
+        "cached_input_tokens": 1664,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "low1024",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136293.1347704,
+      "text": "{\"thought\":\"Click the Calculator app button to open Calculator.\",\"memory\":\"Opening Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2125.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2007,
+        "output_tokens": 57,
+        "total_tokens": 2064,
+        "cached_input_tokens": 1792,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "text_only",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136295.260575,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the calculator app.\",\"memory\":\"Clicked Calculator button to open the app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1739.9,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1745,
+        "output_tokens": 66,
+        "total_tokens": 1811,
+        "cached_input_tokens": 1536,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "compact_low1024",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136297.000814,
+      "text": "{\"thought\":\"To open the Calculator, I will click the Calculator button in the search results area.\",\"memory\":\"\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":345,\"y\":380,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2846.1,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 794,
+        "output_tokens": 61,
+        "total_tokens": 855,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "stream_high1600",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136299.8476663,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator app and start the calculation task.\",\"memory\":\"Launching Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2823.9,
+      "ttft_ms": 2384.5,
+      "usage": {
+        "input_tokens": 3264,
+        "output_tokens": 63,
+        "total_tokens": 3327,
+        "cached_input_tokens": 2560,
+        "reasoning_tokens": 0
+      },
+      "streamed": true,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "chat_high1600",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136304.8843555,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Opening Calculator app from search results.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2668.6,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3290,
+        "output_tokens": 64,
+        "total_tokens": 3354,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "cache_long_prefix",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136307.5538142,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Starting opening Calculator\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2222.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 6844,
+        "output_tokens": 62,
+        "total_tokens": 6906,
+        "cached_input_tokens": 6144,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_high1600",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136309.7770047,
+      "text": "{\"thought\":\"Click on the Calculator button to open the Calculator app and proceed with calculation.\",\"memory\":\"Calculator app not opened yet, will click Calculator now.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2969.4,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 70,
+        "total_tokens": 3378,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_low1024",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136312.7697473,
+      "text": "{\"thought\":\"Click the Calculator app button to open the Calculator.\",\"memory\":\"Starting Calculator to calculate 12 + 8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1806.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2050,
+        "output_tokens": 64,
+        "total_tokens": 2114,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_text_only",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136314.667197,
+      "text": "{\"thought\":\"Click the Calculator app button to open it, since it is visible.\",\"memory\":\"Calculator app is ready to be opened.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1481.6,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1789,
+        "output_tokens": 66,
+        "total_tokens": 1855,
+        "cached_input_tokens": 1152,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "new_client_fresh",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136316.1632054,
+      "text": "{\"thought\":\"Click on the Calculator button to open the Calculator app.\",\"memory\":\"Opening Calculator app from the Start menu.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3399.1,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 63,
+        "total_tokens": 3371,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_largejpeg_high",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136320.3390427,
+      "text": "{\"thought\":\"Click the Calculator app button to open the Calculator application and proceed with the calculation.\",\"memory\":\"Calculator app visible in search results; next step is to open it.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 10189.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3308,
+        "output_tokens": 74,
+        "total_tokens": 3382,
+        "cached_input_tokens": 1280,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_manyel_high",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136330.690004,
+      "text": "{\"thought\":\"Click the 'Calculator' button to open the Calculator app and proceed with the calculation.\",\"memory\":\"Started opening Calculator app from search screen.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2440.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 4266,
+        "output_tokens": 69,
+        "total_tokens": 4335,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_live_scale_high",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136333.147244,
+      "text": "{\"thought\":\"Click the Calculator button in the search menu to open the Calculator app.\",\"memory\":\"About to open Calculator app from search results.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 6515.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 4266,
+        "output_tokens": 67,
+        "total_tokens": 4333,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_live_scale_low",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136339.8039165,
+      "text": "{\"thought\":\"Click the Calculator button in the search results to open the Calculator app.\",\"memory\":\"Calculator app button located and ready to open.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 3443.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 3009,
+        "output_tokens": 67,
+        "total_tokens": 3076,
+        "cached_input_tokens": 2688,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_longprefix_high",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136343.3872752,
+      "text": "{\"thought\":\"Click the Calculator button to open the Calculator application.\",\"memory\":\"Calculator button clicked to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2002.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 6888,
+        "output_tokens": 62,
+        "total_tokens": 6950,
+        "cached_input_tokens": 4864,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_compact_low1024",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798136345.4089606,
+      "text": "{\"thought\":\"Search box value has 'calc 30', let's clear it by typing to replace with 'calc' to open Calculator from the search results.\",\"memory\":\"\",\"action\":\"type\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"calc\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1864.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 800,
+        "output_tokens": 71,
+        "total_tokens": 871,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "type:0,0"
+    }
+  ]
+}

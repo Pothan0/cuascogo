@@ -1,0 +1,1006 @@
+[
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "high1600",
+    "scene": "start_calculator",
+    "task": "open calculator and calculate 12 + 8",
+    "latency_ms": 6607.1,
+    "usage": {
+      "input_tokens": 2701,
+      "output_tokens": 62,
+      "total_tokens": 2763,
+      "cached_input_tokens": 2048,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Click the Calculator button to open the Calculator application.\",\"memory\":\"Clicked Calculator button to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E2:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "high1600",
+    "scene": "notepad_done",
+    "task": "open notepad and type hello",
+    "latency_ms": 1886.3,
+    "usage": {
+      "input_tokens": 2504,
+      "output_tokens": 95,
+      "total_tokens": 2599,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"The notepad is already open and the text 'hello' is typed in the document. The task to open notepad and type hello is complete.\",\"memory\":\"Notepad opened and 'hello' typed in the document.\",\"action\":\"done\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"Completed task of opening notepad and typing 'hello'.\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "done",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "Completed task of opening notepad and typing 'hello'."
+    },
+    "ok": true,
+    "tags": [
+      "done"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "high1600",
+    "scene": "notepad_empty",
+    "task": "open notepad and type hello",
+    "latency_ms": 2325.9,
+    "usage": {
+      "input_tokens": 2501,
+      "output_tokens": 80,
+      "total_tokens": 2581,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Notepad is already open and focused with the text editor active. Now I will type 'hello' into the text editor as requested.\",\"memory\":\"Notepad is open and text editor is focused.\",\"action\":\"type\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"hello\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "hello"
+    },
+    "ok": true,
+    "tags": [
+      "type_hello"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "high1600",
+    "scene": "explorer_done",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 1849.8,
+    "usage": {
+      "input_tokens": 2556,
+      "output_tokens": 78,
+      "total_tokens": 2634,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"File Explorer is already open with the Downloads folder selected and its contents displayed, so the task is complete.\",\"memory\":\"File Explorer open with Downloads folder displayed.\",\"action\":\"done\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"Opened File Explorer and opened Downloads folder\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "done",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "Opened File Explorer and opened Downloads folder"
+    },
+    "ok": true,
+    "tags": [
+      "done"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "high1600",
+    "scene": "explorer_need_dl",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 2467.9,
+    "usage": {
+      "input_tokens": 2553,
+      "output_tokens": 83,
+      "total_tokens": 2636,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"File Explorer is already open. I need to open the Downloads folder by clicking the Downloads item in the navigation pane on the left.\",\"memory\":\"File Explorer open on Home directory. Will open Downloads folder next.\",\"action\":\"click\",\"element_id\":\"E4\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "high1600",
+    "scene": "chrome_search",
+    "task": "open google chrome and search about virat kohli",
+    "latency_ms": 2057.2,
+    "usage": {
+      "input_tokens": 2525,
+      "output_tokens": 101,
+      "total_tokens": 2626,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"The Google Chrome is already open and the address/search bar is focused. I will type 'virat kohli' into the search/address bar to initiate the search.\",\"memory\":\"Started typed text in Chrome's address/search bar to search for 'virat kohli'.\",\"action\":\"type\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"virat kohli\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "virat kohli"
+    },
+    "ok": true,
+    "tags": [
+      "type_search"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "low1024",
+    "scene": "start_calculator",
+    "task": "open calculator and calculate 12 + 8",
+    "latency_ms": 2485.1,
+    "usage": {
+      "input_tokens": 1444,
+      "output_tokens": 69,
+      "total_tokens": 1513,
+      "cached_input_tokens": 1280,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Click the Calculator app button to open the Calculator application.\",\"memory\":\"Starting to open Calculator to perform the calculation 12 + 8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E2:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "low1024",
+    "scene": "notepad_done",
+    "task": "open notepad and type hello",
+    "latency_ms": 2398.7,
+    "usage": {
+      "input_tokens": 1247,
+      "output_tokens": 95,
+      "total_tokens": 1342,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Notepad is already open and 'hello' is typed in the document as visible and confirmed by the focused document element E2's value. Task is complete.\",\"memory\":\"Notepad is open and contains the typed word 'hello'.\",\"action\":\"done\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"Notepad opened and typed 'hello'.\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "done",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "Notepad opened and typed 'hello'."
+    },
+    "ok": true,
+    "tags": [
+      "done"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "low1024",
+    "scene": "notepad_empty",
+    "task": "open notepad and type hello",
+    "latency_ms": 1694.4,
+    "usage": {
+      "input_tokens": 1244,
+      "output_tokens": 78,
+      "total_tokens": 1322,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"The Notepad window is already open and the text editor is focused, so we can start typing 'hello' directly.\",\"memory\":\"Notepad opened and text editor focused.\",\"action\":\"type\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"hello\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "hello"
+    },
+    "ok": true,
+    "tags": [
+      "type_hello"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "low1024",
+    "scene": "explorer_done",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 1703.2,
+    "usage": {
+      "input_tokens": 1299,
+      "output_tokens": 77,
+      "total_tokens": 1376,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"File Explorer is already open and the Downloads folder is selected (focused). The task is essentially complete.\",\"memory\":\"File Explorer is open with Downloads selected.\",\"action\":\"done\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"File Explorer opened and Downloads folder accessed.\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "done",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "File Explorer opened and Downloads folder accessed."
+    },
+    "ok": true,
+    "tags": [
+      "done"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "low1024",
+    "scene": "explorer_need_dl",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 2357.0,
+    "usage": {
+      "input_tokens": 1296,
+      "output_tokens": 78,
+      "total_tokens": 1374,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"File Explorer is already open. Next step is to open the Downloads folder by clicking on the Downloads list item in the navigation pane.\",\"memory\":\"File Explorer is open at Home view.\",\"action\":\"click\",\"element_id\":\"E4\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "low1024",
+    "scene": "chrome_search",
+    "task": "open google chrome and search about virat kohli",
+    "latency_ms": 2355.6,
+    "usage": {
+      "input_tokens": 1268,
+      "output_tokens": 92,
+      "total_tokens": 1360,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"The Google Chrome window is already open with the address and search bar focused. I will type 'virat kohli' in the search bar to perform the search.\",\"memory\":\"Google Chrome is open and address/search bar focused.\",\"action\":\"type\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"virat kohli\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "virat kohli"
+    },
+    "ok": true,
+    "tags": [
+      "type_search"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "text_only",
+    "scene": "start_calculator",
+    "task": "open calculator and calculate 12 + 8",
+    "latency_ms": 1394.6,
+    "usage": {
+      "input_tokens": 1191,
+      "output_tokens": 68,
+      "total_tokens": 1259,
+      "cached_input_tokens": 1024,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Click the 'Calculator' button in the search results to open the Calculator app.\",\"memory\":\"Clicked Calculator button to open Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E2:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "text_only",
+    "scene": "notepad_done",
+    "task": "open notepad and type hello",
+    "latency_ms": 1557.3,
+    "usage": {
+      "input_tokens": 994,
+      "output_tokens": 85,
+      "total_tokens": 1079,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Notepad is already open and focused with 'hello' typed in the editor, so the task is complete.\",\"memory\":\"Notepad is open and has 'hello' typed in it.\",\"action\":\"done\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"Notepad opened and 'hello' typed\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "done",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "Notepad opened and 'hello' typed"
+    },
+    "ok": true,
+    "tags": [
+      "done"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "text_only",
+    "scene": "notepad_empty",
+    "task": "open notepad and type hello",
+    "latency_ms": 1474.0,
+    "usage": {
+      "input_tokens": 991,
+      "output_tokens": 78,
+      "total_tokens": 1069,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Notepad is already open and the document is focused, so I can type 'hello' directly.\",\"memory\":\"Notepad opened; text area focused; ready to type 'hello'.\",\"action\":\"type\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"hello\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "hello"
+    },
+    "ok": true,
+    "tags": [
+      "type_hello"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "text_only",
+    "scene": "explorer_done",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 1521.7,
+    "usage": {
+      "input_tokens": 1046,
+      "output_tokens": 88,
+      "total_tokens": 1134,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"File Explorer is already open and the Downloads folder is focused in the left pane, but not opened yet. I'll double-click the Downloads list item (E4) to open it.\",\"memory\":\"Opening Downloads folder in File Explorer\",\"action\":\"double_click\",\"element_id\":\"E4\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "double_click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "double_click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "text_only",
+    "scene": "explorer_need_dl",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 1406.4,
+    "usage": {
+      "input_tokens": 1043,
+      "output_tokens": 73,
+      "total_tokens": 1116,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"File Explorer is already open, so I'll open the Downloads folder by clicking it in the sidebar.\",\"memory\":\"File Explorer open, about to open Downloads folder.\",\"action\":\"click\",\"element_id\":\"E4\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-4.1-mini",
+    "mode": "text_only",
+    "scene": "chrome_search",
+    "task": "open google chrome and search about virat kohli",
+    "latency_ms": 2079.4,
+    "usage": {
+      "input_tokens": 1015,
+      "output_tokens": 105,
+      "total_tokens": 1120,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Google Chrome is already open with the New Tab page and the address/search bar focused. I will type 'virat kohli' in the search bar to start the search.\",\"memory\":\"Google Chrome open on New Tab with address bar focused; about to type 'virat kohli'.\",\"action\":\"type\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"virat kohli\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "virat kohli"
+    },
+    "ok": true,
+    "tags": [
+      "type_search"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "high1600",
+    "scene": "start_calculator",
+    "task": "open calculator and calculate 12 + 8",
+    "latency_ms": 2805.8,
+    "usage": {
+      "input_tokens": 2587,
+      "output_tokens": 84,
+      "total_tokens": 2671,
+      "cached_input_tokens": 2048,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open Calculator from Start menu grid by clicking the Calculator tile (E2).\",\"memory\":\"{}\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E2:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "high1600",
+    "scene": "notepad_done",
+    "task": "open notepad and type hello",
+    "latency_ms": 2609.6,
+    "usage": {
+      "input_tokens": 2390,
+      "output_tokens": 155,
+      "total_tokens": 2545,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Notepad is open with document focused. Need to type 'hello' to progress, but it's already showing 'hello' in the editor per E2. Ensure focus and type confirm by retyping or nothing? The user task: open notepad and type hello. It appears already typed. We should ensure the text is present and maybe re-type to confirm.\" ,\"memory\":\"Notepad open, document focused, current text 'hello'.\" ,\"action\":\"type\",\"element_id\":\"E2\",\"x\":500,\"y\":500,\"end_x\":0,\"end_y\":0,\"text\":\"hello\",\"amount\":0,\"seco",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 500,
+      "y": 500,
+      "text": "hello"
+    },
+    "ok": false,
+    "tags": [
+      "type_hello"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "high1600",
+    "scene": "notepad_empty",
+    "task": "open notepad and type hello",
+    "latency_ms": 2161.5,
+    "usage": {
+      "input_tokens": 2387,
+      "output_tokens": 97,
+      "total_tokens": 2484,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open Notepad window is already in focus (E2). Type text into the document.\", \"memory\":\"\", \"action\":\"type\", \"element_id\":\"E2\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"hello\", \"amount\":0, \"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "hello"
+    },
+    "ok": true,
+    "tags": [
+      "type_hello"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "high1600",
+    "scene": "explorer_done",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 2018.7,
+    "usage": {
+      "input_tokens": 2442,
+      "output_tokens": 111,
+      "total_tokens": 2553,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open the Downloads item in the left navigation to switch the view to Downloads.\",\"memory\":\"Screenshots show Downloads is currently focused in the left pane. Clicking it should ensure Downloads is active and contents are visible on the right.\" ,\"action\":\"click\",\"element_id\":\"E4\",\"x\":150,\"y\":230,\"end_x\":0,\"end_y\":0,\"text\":\"\" ,\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 150,
+      "y": 230,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "high1600",
+    "scene": "explorer_need_dl",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 2099.3,
+    "usage": {
+      "input_tokens": 2439,
+      "output_tokens": 93,
+      "total_tokens": 2532,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Click the Downloads item in the left navigation to open the Downloads folder.\", \"memory\":\"\", \"action\":\"click\", \"element_id\":\"E4\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"\" , \"amount\":0, \"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "high1600",
+    "scene": "chrome_search",
+    "task": "open google chrome and search about virat kohli",
+    "latency_ms": 2246.5,
+    "usage": {
+      "input_tokens": 2411,
+      "output_tokens": 88,
+      "total_tokens": 2499,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open a new tab in Chrome and focus the address/search bar to type the query.\" ,\"memory\":\"\", \"action\":\"click\",\"element_id\":\"E1\",\"x\":130,\"y\":970,\"end_x\":0,\"end_y\":0,\"text\":\"\" ,\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E1",
+      "element_name": null,
+      "x": 130,
+      "y": 970,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E1:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "low1024",
+    "scene": "start_calculator",
+    "task": "open calculator and calculate 12 + 8",
+    "latency_ms": 1772.5,
+    "usage": {
+      "input_tokens": 1423,
+      "output_tokens": 96,
+      "total_tokens": 1519,
+      "cached_input_tokens": 1280,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open the Calculator app by clicking the Calculator button (E2) in the grid.\", \"memory\":\"\", \"action\":\"click\", \"element_id\":\"E2\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"\" , \"amount\":0, \"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E2:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "low1024",
+    "scene": "notepad_done",
+    "task": "open notepad and type hello",
+    "latency_ms": 2204.9,
+    "usage": {
+      "input_tokens": 1226,
+      "output_tokens": 138,
+      "total_tokens": 1364,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Notepad is open with a text area already containing 'hello'. The user asked to open Notepad and type hello, which seems already satisfied. Proceed to confirm task completion or prepare for typing additional text if needed.\",\"memory\":\"Notepad window is active; the document control E2 is focused with value 'hello'.\",\"action\":\"done\",\"element_id\":\"\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"Task completed: Notepad opened and 'hello' typed.\" ,\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "done",
+      "element_id": "",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "Task completed: Notepad opened and 'hello' typed."
+    },
+    "ok": true,
+    "tags": [
+      "done"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "low1024",
+    "scene": "notepad_empty",
+    "task": "open notepad and type hello",
+    "latency_ms": 3393.1,
+    "usage": {
+      "input_tokens": 1223,
+      "output_tokens": 92,
+      "total_tokens": 1315,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open Notepad by clicking Notepad tile in the taskbar.\", \"memory\":\"\", \"action\":\"click\", \"element_id\":\"E1\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"\" , \"amount\":0, \"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E1",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E1:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "low1024",
+    "scene": "explorer_done",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 1977.1,
+    "usage": {
+      "input_tokens": 1278,
+      "output_tokens": 94,
+      "total_tokens": 1372,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Current focused item is Downloads (E4). Activate it to open the Downloads folder in File Explorer.\",\"memory\":\"Downloads selected in left pane.\",\"action\":\"click\",\"element_id\":\"E4\",\"x\":150,\"y\":230,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 150,
+      "y": 230,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "low1024",
+    "scene": "explorer_need_dl",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 2054.5,
+    "usage": {
+      "input_tokens": 1275,
+      "output_tokens": 82,
+      "total_tokens": 1357,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Click on the Downloads item in the left navigation to open it.\",\"memory\":\"\",\"action\":\"click\",\"element_id\":\"E4\",\"x\":150,\"y\":230,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 150,
+      "y": 230,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "low1024",
+    "scene": "chrome_search",
+    "task": "open google chrome and search about virat kohli",
+    "latency_ms": 1707.8,
+    "usage": {
+      "input_tokens": 1247,
+      "output_tokens": 145,
+      "total_tokens": 1392,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Chrome is open with a new tab in the foreground. The address/search bar is focused (E2). The user wants to search for Virat Kohli. So type the query into the address bar and press Enter or click Google Search if needed.\",\"memory\":\"Prepare to type into the address/search bar and execute search for 'Virat Kohli'.\",\"action\":\"type\",\"element_id\":\"E2\",\"x\":490,\"y\":90,\"end_x\":0,\"end_y\":0,\"text\":\"Virat Kohli - cricket player\" , \"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 490,
+      "y": 90,
+      "text": "Virat Kohli - cricket player"
+    },
+    "ok": true,
+    "tags": [
+      "type_search"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "text_only",
+    "scene": "start_calculator",
+    "task": "open calculator and calculate 12 + 8",
+    "latency_ms": 1587.6,
+    "usage": {
+      "input_tokens": 1189,
+      "output_tokens": 99,
+      "total_tokens": 1288,
+      "cached_input_tokens": 1024,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open Calculator by clicking its UI element to start. Then we will proceed to input 12 + 8 and compute.\", \"memory\":\"\", \"action\":\"click\", \"element_id\":\"E2\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E2:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "text_only",
+    "scene": "notepad_done",
+    "task": "open notepad and type hello",
+    "latency_ms": 3598.8,
+    "usage": {
+      "input_tokens": 992,
+      "output_tokens": 500,
+      "total_tokens": 1492,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Notepad is already in foreground and shows a document with text 'hello' focused. Task requests to open Notepad and type hello. Since it's already open, we can ensure focus remains in Notepad and type additional 'hello' if needed. But the current document already contains 'hello'. To satisfy requirement of typing hello, we can ensure focus and re-enter 'hello' to confirm content. We'll just type 'hello' to the focused document to meet the step of \"                 \r\n\r\n\r\n    \r\r\n       ",
+    "action": {
+      "action": null,
+      "element_id": null,
+      "element_name": null,
+      "x": null,
+      "y": null,
+      "text": null
+    },
+    "ok": false,
+    "tags": []
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "text_only",
+    "scene": "notepad_empty",
+    "task": "open notepad and type hello",
+    "latency_ms": 2076.6,
+    "usage": {
+      "input_tokens": 989,
+      "output_tokens": 126,
+      "total_tokens": 1115,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open Notepad and move to typing area. Notepad is already foreground with focus on the document (Text editor) at center (500,500). If it's already open, we can type directly 'hello' into the focused editor.\", \"memory\":\"\", \"action\":\"type\", \"element_id\":\"E2\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"hello\", \"amount\":0, \"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "hello"
+    },
+    "ok": true,
+    "tags": [
+      "type_hello"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "text_only",
+    "scene": "explorer_done",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 2220.6,
+    "usage": {
+      "input_tokens": 1044,
+      "output_tokens": 113,
+      "total_tokens": 1157,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"The Downloads item is visible and currently focused (E4). To open Downloads, press Enter or click it. Since it is already focused, I will press Enter to activate it.\",\"memory\":\"Downloads is focused (E4).\",\"action\":\"type\",\"element_id\":\"E4\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\\n\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "\n"
+    },
+    "ok": false,
+    "tags": []
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "text_only",
+    "scene": "explorer_need_dl",
+    "task": "open file explorer and open downloads",
+    "latency_ms": 3128.1,
+    "usage": {
+      "input_tokens": 1041,
+      "output_tokens": 87,
+      "total_tokens": 1128,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open File Explorer to Downloads by selecting the Downloads item in the left navigation pane or main list.\",\"memory\":\"{}\",\"action\":\"click\",\"element_id\":\"E4\",\"x\":150,\"y\":230,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "click",
+      "element_id": "E4",
+      "element_name": null,
+      "x": 150,
+      "y": 230,
+      "text": ""
+    },
+    "ok": false,
+    "tags": [
+      "click:E4:"
+    ]
+  },
+  {
+    "rep": 1,
+    "model": "gpt-5-nano",
+    "mode": "text_only",
+    "scene": "chrome_search",
+    "task": "open google chrome and search about virat kohli",
+    "latency_ms": 2246.7,
+    "usage": {
+      "input_tokens": 1013,
+      "output_tokens": 153,
+      "total_tokens": 1166,
+      "cached_input_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    "text": "{\"thought\":\"Open a new tab in Chrome? The current foreground window is New Tab - Google Chrome with address/search bar focused at E2. We should type a search query into the address bar to search about Virat Kohli.\",\"memory\":\"Focused control is E2 (Address and search bar) with value unknown. We will type a search query for Virat Kohli and press Enter.\",\"action\":\"type\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"virat kohli\\\" OR virat kohli cricket\\\"\",\"amount\":0,\"seconds\":0}",
+    "action": {
+      "action": "type",
+      "element_id": "E2",
+      "element_name": null,
+      "x": 0,
+      "y": 0,
+      "text": "virat kohli\" OR virat kohli cricket\""
+    },
+    "ok": true,
+    "tags": [
+      "type_search"
+    ]
+  }
+]

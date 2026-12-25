@@ -1,0 +1,131 @@
+{
+  "ts": "2026-12-24 22:56:20",
+  "config": {
+    "TASK_SETTLE_MIN": 0.3,
+    "TASK_SETTLE_MAX": 1.5,
+    "TASK_SETTLE_POLL": 0.08,
+    "TASK_SETTLE_EPS": 0.02,
+    "TASK_SETTLE_STABLE": 2,
+    "TASK_SETTLE_NOISE_PIXELS": 8
+  },
+  "capture": {
+    "camera": true,
+    "native_shape": [
+      1800,
+      2880,
+      3
+    ],
+    "thumb_new_spaced": {
+      "n": 15,
+      "median_ms": 41.95,
+      "min_ms": 34.15,
+      "p90_ms": 98.54,
+      "max_ms": 139.78
+    },
+    "thumb_old_path_spaced": {
+      "n": 15,
+      "median_ms": 44.96,
+      "min_ms": 34.53,
+      "p90_ms": 89.0,
+      "max_ms": 111.13
+    },
+    "thumb_from_bgr_only": {
+      "n": 25,
+      "median_ms": 33.54,
+      "min_ms": 23.36,
+      "p90_ms": 106.51,
+      "max_ms": 122.08
+    },
+    "snapshot_spaced": {
+      "n": 12,
+      "median_ms": 74.77,
+      "min_ms": 52.19,
+      "p90_ms": 144.67,
+      "max_ms": 211.39
+    }
+  },
+  "settle": {
+    "old_params": [
+      0.35,
+      2.5,
+      0.25,
+      0.02,
+      2,
+      0
+    ],
+    "current_params": [
+      0.3,
+      1.5,
+      0.08,
+      0.02,
+      2,
+      8
+    ],
+    "cases": [
+      {
+        "mode": "idle",
+        "old": {
+          "wall_ms": 644.7,
+          "wait_ms": 643.1,
+          "polls": 2.0,
+          "thumbs": 3
+        },
+        "current": {
+          "wall_ms": 412.8,
+          "wait_ms": 410.6,
+          "polls": 2.0,
+          "thumbs": 3
+        },
+        "saved_ms": 231.9
+      },
+      {
+        "mode": "caret_blink",
+        "old": {
+          "wall_ms": 2505.7,
+          "wait_ms": 2502.8,
+          "polls": 8.0,
+          "thumbs": 9
+        },
+        "current": {
+          "wall_ms": 421.5,
+          "wait_ms": 418.7,
+          "polls": 2.0,
+          "thumbs": 3
+        },
+        "saved_ms": 2084.2
+      },
+      {
+        "mode": "react_350ms_then_still",
+        "old": {
+          "wall_ms": 897.9,
+          "wait_ms": 896.0,
+          "polls": 3.0,
+          "thumbs": 4
+        },
+        "current": {
+          "wall_ms": 608.8,
+          "wait_ms": 606.6,
+          "polls": 4.0,
+          "thumbs": 5
+        },
+        "saved_ms": 289.1
+      },
+      {
+        "mode": "animated_forever",
+        "old": {
+          "wall_ms": 2511.8,
+          "wait_ms": 2510.1,
+          "polls": 8.0,
+          "thumbs": 9
+        },
+        "current": {
+          "wall_ms": 1578.1,
+          "wait_ms": 1572.5,
+          "polls": 13.0,
+          "thumbs": 14
+        },
+        "saved_ms": 933.7
+      }
+    ]
+  }
+}

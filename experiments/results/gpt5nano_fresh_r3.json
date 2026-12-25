@@ -1,0 +1,258 @@
+{
+  "meta": {
+    "deployment": "gpt-5-nano",
+    "effort": null,
+    "endpoint_style": "v1",
+    "rounds": 1,
+    "reps": 3,
+    "prompt_chars": 4213,
+    "image_bytes": {
+      "1600": 60227,
+      "1024": 29193,
+      "800": 19977
+    },
+    "note": "synthetic UI state; no desktop capture or input"
+  },
+  "records": [
+    {
+      "condition": "baseline_high1600",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798131461.6609461,
+      "text": "{\"thought\":\"Open the Calculator from the Start screen grid.\", \"memory\":\"\", \"action\":\"click\", \"element_id\":\"E2\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"\" , \"amount\":0, \"seconds\":0}",
+      "latency_ms": 5480.8,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2587,
+        "output_tokens": 88,
+        "total_tokens": 2675,
+        "cached_input_tokens": 2048,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_high1600",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798131467.1454437,
+      "text": "{\"thought\":\"Open Calculator from Start grid by clicking Calculator tile (E0-E17 labels). The Calculator tile is visible as a tile in the grid (position near top-left). Click it to launch calculator.\",\"memory\":\"Open calculator and prepare to input 12+8.\" ,\"action\":\"click\",\"element_id\":\"E0\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2644.6,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2631,
+        "output_tokens": 119,
+        "total_tokens": 2750,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E0"
+    },
+    {
+      "condition": "fresh_low1024",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798131469.8079305,
+      "text": "{\"thought\":\"Open Calculator from the Start/Search results by selecting Calculator tile (E2).\",\"memory\":\"Currently in Search foreground. Calculator tile available at E2 center (345,380).\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":345,\"y\":380,\"end_x\":0,\"end_y\":0,\"text\":\"\" ,\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1805.4,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1466,
+        "output_tokens": 102,
+        "total_tokens": 1568,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_text_only",
+      "round": 1,
+      "rep": 1,
+      "ts": 1798131471.7031944,
+      "text": "{\"thought\":\"Open Calculator from Start menu tiles: click Calculator button in search results area to launch Calculator.\", \"memory\":\"\", \"action\":\"click\", \"element_id\":\"E2\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"\" , \"amount\":0, \"seconds\":0}",
+      "latency_ms": 1584.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1233,
+        "output_tokens": 97,
+        "total_tokens": 1330,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "baseline_high1600",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798131473.3107646,
+      "text": "{\"thought\":\"Open Calculator from Start menu grid by clicking the Calculator tile.\",\"memory\":\"-\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2067.5,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2587,
+        "output_tokens": 80,
+        "total_tokens": 2667,
+        "cached_input_tokens": 2048,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_high1600",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798131475.3793051,
+      "text": "{\"thought\":\"Open Calculator from Start screen by clicking the Calculator tile (E2).\",\"memory\":\"STEP 5/20: aim to open Calculator.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2408.9,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2631,
+        "output_tokens": 92,
+        "total_tokens": 2723,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_low1024",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798131477.8487809,
+      "text": "{\"thought\":\"Open Calculator from the Start/Search results by clicking Calculator tile (E2).\",\"memory\":\"Next action will select Calculator app.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":345,\"y\":380,\"end_x\":0,\"end_y\":0,\"text\":\"\" ,\"amount\":0,\"seconds\":0}",
+      "latency_ms": 1883.2,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1466,
+        "output_tokens": 91,
+        "total_tokens": 1557,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_text_only",
+      "round": 1,
+      "rep": 2,
+      "ts": 1798131479.8823419,
+      "text": "{\"thought\":\"Open Calculator from the Search results by clicking the Calculator tile (E2).\",\"memory\":\"STEP 7 of 20: Open Calculator.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2077.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1233,
+        "output_tokens": 92,
+        "total_tokens": 1325,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "baseline_high1600",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798131481.9790645,
+      "text": "{\"thought\":\"Open the Calculator app from Start menu.\",\n \"memory\":\"\",\n \"action\":\"click\",\n \"element_id\":\"E0\",\n \"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\",\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2386.3,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2587,
+        "output_tokens": 79,
+        "total_tokens": 2666,
+        "cached_input_tokens": 2048,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E0"
+    },
+    {
+      "condition": "fresh_high1600",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798131484.3670862,
+      "text": "{\"thought\":\"Open Calculator from Start menu grid by clicking Calculator tile (E2).\",\"memory\":\"step 8 of 20: open calculator and calculate 12+8.\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":0,\"y\":0,\"end_x\":0,\"end_y\":0,\"text\":\"\" ,\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2574.0,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 2631,
+        "output_tokens": 99,
+        "total_tokens": 2730,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_low1024",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798131486.95999,
+      "text": "{\"thought\":\"Open Calculator from Start/search results.\",\"memory\":\"Previous step opened Search; Calculator option likely in the grid as a button E2 named Calculator at center (345,380).\",\"action\":\"click\",\"element_id\":\"E2\",\"x\":345,\"y\":380,\"end_x\":0,\"end_y\":0,\"text\":\"\" ,\"amount\":0,\"seconds\":0}",
+      "latency_ms": 2348.1,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1466,
+        "output_tokens": 101,
+        "total_tokens": 1567,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    },
+    {
+      "condition": "fresh_text_only",
+      "round": 1,
+      "rep": 3,
+      "ts": 1798131489.404843,
+      "text": "{\"thought\":\"Open the Calculator from the search results by clicking the Calculator tile to start it.\", \"memory\":\"\", \"action\":\"click\", \"element_id\":\"E2\", \"x\":0, \"y\":0, \"end_x\":0, \"end_y\":0, \"text\":\"\" , \"amount\":0, \"seconds\":0}",
+      "latency_ms": 2408.7,
+      "ttft_ms": null,
+      "usage": {
+        "input_tokens": 1233,
+        "output_tokens": 95,
+        "total_tokens": 1328,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "streamed": false,
+      "response_status": "completed",
+      "ok": true,
+      "action": "click:E2"
+    }
+  ]
+}

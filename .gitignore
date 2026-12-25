@@ -1,0 +1,12 @@
+# Local secrets — never commit
+.env
+
+# Python
+__pycache__/
+*.pyc
+
+# Local live-run traces (screenshots + steps.jsonl/causal.jsonl/metrics.json; may contain screen data)
+task_traces/
+
+# Test cache
+.pytest_cache/

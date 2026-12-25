@@ -1,0 +1,20 @@
+# Core (sim mode + live mode base)
+python-dotenv>=1.0.1
+Pillow>=10.0.0            # image encode / thumbnail diff (fallback path)
+
+# Cloud inference — configure at least one provider
+openai>=2.0.0             # Azure OpenAI / Foundry Responses API (async streaming)
+google-genai>=1.0.0       # Gemini streaming API (async capable)
+
+# Live mode (local machine only)
+mss>=10.0.0               # fallback screen capture
+pyautogui>=0.9.54         # mouse/keyboard control
+pyperclip>=1.8.2          # reliable clipboard-paste typing (unicode/newlines)
+SpeechRecognition>=3.10.0 # mic -> text (Google Web Speech, free)
+pyaudio>=0.2.14           # microphone input (Windows: pipwin install pyaudio)
+
+# Live mode — Windows fast path (agent falls back gracefully if missing)
+dxcam>=0.0.5              # DXGI desktop-duplication capture (Windows)
+opencv-python>=4.9.0      # fast resize + JPEG encode for captured frames
+numpy>=1.26               # frame buffers for dxcam/cv2
+comtypes>=1.4.0           # Windows UI Automation element grounding (Windows)
