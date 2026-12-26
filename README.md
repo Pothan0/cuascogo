@@ -197,8 +197,11 @@ See `.env.example` for all task/live settings; never commit `.env`.
 
 ## Files
 
+- `ARCHITECTURE.md` — the design: loop, state store, readiness certifier, single-writer executor, verifier, and where each piece breaks
+- `BENCHMARKS.md` — every measured number, what it was measured on, and the plain statement that the sub-second target is not met
 - `agent.py` — task-first loop, UIA+SoM observation, Azure/Gemini task calls, verifier, action executor, trace writer, supervisor, legacy simulator/benchmark
 - `cua_runtime.py` — versioned state store, readiness certificates, single-writer executor guard (Stage 1)
+- `docs/challenges-and-solutions.md` (and `.docx`) — what broke, how it was diagnosed, what fixed it, what is still open
 - `run_bench.py` — legacy concurrent simulator benchmark (Python 3.11+)
 - `pyproject.toml` — package metadata, `requires-python = ">=3.11"`, live-mode extras
 - `requirements.txt` — dependencies (offline task mode needs only stdlib + Pillow + python-dotenv; live adds capture/input/UI/AI packages)
