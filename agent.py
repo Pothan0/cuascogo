@@ -2291,9 +2291,12 @@ def _apply_launch_heuristic(
 
 
 def _perform_action(params: dict, screen_size: tuple[int, int], dry_run: bool = False) -> str:
-    """Execute one resolved action. Blocking; call via asyncio.to_thread."""
-    import pyautogui
+    """Execute one resolved action. Blocking; call via asyncio.to_thread.
 
+    `dry_run` is the offline/scripted path (`python agent.py --task ...` without
+    `--live`). It must not import pyautogui: the offline demo has to run on a
+    machine with no GUI input stack installed, and it does no real input.
+    """
     sw, sh = screen_size
     action = params["action"]
     if action in ("click", "double_click", "right_click", "drag", "scroll"):
@@ -2307,9 +2310,25 @@ def _perform_action(params: dict, screen_size: tuple[int, int], dry_run: bool = 
             time.sleep(secs)
         return f"waited {secs:g}s"
 
-    if action in ("click", "double_click", "right_click"):
-        if dry_run:
+    if dry_run:
+        if action in ("click", "double_click", "right_click"):
             return f"{action} at ({px},{py})"
+        if action == "drag":
+            ex, ey = _norm_to_px(params["end_x"], params["end_y"], sw, sh)
+            return f"drag ({px},{py}) -> ({ex},{ey})"
+        if action == "scroll":
+            return f"scroll {int(params['amount']):+d} at ({px},{py})"
+        if action == "type":
+            return f"type {_short(str(params['text']), 80)!r}"
+        if action == "key":
+            return "key " + "+".join(_parse_key_combo(params["text"]))
+        if action == "launch":
+            return f"launch {str(params.get('text', '') or '').strip()}"
+        raise ValueError(f"unsupported action {action!r}")
+
+    import pyautogui
+
+    if action in ("click", "double_click", "right_click"):
         if action == "click":
             pyautogui.click(px, py)
         elif action == "double_click":
@@ -2320,30 +2339,22 @@ def _perform_action(params: dict, screen_size: tuple[int, int], dry_run: bool = 
 
     if action == "drag":
         ex, ey = _norm_to_px(params["end_x"], params["end_y"], sw, sh)
-        if dry_run:
-            return f"drag ({px},{py}) -> ({ex},{ey})"
         pyautogui.moveTo(px, py)
         pyautogui.dragTo(ex, ey, duration=0.4, button="left")
         return f"drag ({px},{py}) -> ({ex},{ey})"
 
     if action == "scroll":
         amount = int(params["amount"])
-        if dry_run:
-            return f"scroll {amount:+d} at ({px},{py})"
         pyautogui.scroll(amount, x=px, y=py)
         return f"scroll {amount:+d} at ({px},{py})"
 
     if action == "type":
         text = str(params["text"])
-        if dry_run:
-            return f"type {_short(text, 80)!r}"
         _type_text_into_focus(text)
         return f"typed {len(text)} chars"
 
     if action == "key":
         keys = _parse_key_combo(params["text"])
-        if dry_run:
-            return "key " + "+".join(keys)
         if len(keys) == 1:
             pyautogui.press(keys[0])
         else:
@@ -2353,42 +2364,34 @@ def _perform_action(params: dict, screen_size: tuple[int, int], dry_run: bool = 
     if action == "launch":
         # Composite deterministic launch: Win+R, type command, Enter.
         cmd = str(params.get("text", "") or "").strip()
-        if dry_run:
-            return f"launch {cmd}"
-        try:
-            # Try to open Run dialog and confirm focus before typing.
-            attempts = 0
-            opened = False
-            while attempts < 2 and not opened:
-                time.sleep(0.05)
-                pyautogui.hotkey("win", "r")
-                time.sleep(0.12)
-                try:
-                    fg = _foreground_window_title()
-                except Exception:
-                    fg = ""
-                if _fg_is_run_dialog(fg):
-                    opened = True
-                    break
-                attempts += 1
-                time.sleep(0.08)
-            # If Run dialog wasn't detected, fallback to Start-search method:
-            if not opened:
-                # open Start, type command, press Enter
-                pyautogui.press("win")
-                time.sleep(0.12)
-                _type_text_into_focus(cmd)
-                time.sleep(0.06)
-                pyautogui.press("enter")
-                time.sleep(0.18)
-            else:
-                _type_text_into_focus(cmd)
-                time.sleep(0.06)
-                pyautogui.press("enter")
-                # small pause to let app open
-                time.sleep(0.18)
-        except Exception:
-            raise
+        attempts = 0
+        opened = False
+        while attempts < 2 and not opened:
+            time.sleep(0.05)
+            pyautogui.hotkey("win", "r")
+            time.sleep(0.12)
+            try:
+                fg = _foreground_window_title()
+            except Exception:
+                fg = ""
+            if _fg_is_run_dialog(fg):
+                opened = True
+                break
+            attempts += 1
+            time.sleep(0.08)
+        if opened:
+            _type_text_into_focus(cmd)
+            time.sleep(0.06)
+            pyautogui.press("enter")
+            time.sleep(0.18)
+        else:
+            # Run dialog never appeared: fall back to Start search.
+            pyautogui.press("win")
+            time.sleep(0.12)
+            _type_text_into_focus(cmd)
+            time.sleep(0.06)
+            pyautogui.press("enter")
+            time.sleep(0.18)
         return f"launched {cmd}"
 
     raise ValueError(f"unsupported action {action!r}")
