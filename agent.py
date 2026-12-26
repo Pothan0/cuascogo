@@ -5020,15 +5020,6 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                         })
                     except Exception:
                         pass
-                    try:
-                        trace.record({
-                            "kind": "decision_evidence",
-                            "step": step_no,
-                            "watch_diff": None,
-                            "planned_snapshot": guard_decision.snapshot_version,
-                        })
-                    except Exception:
-                        pass
                     extra = {
                         "action": action,
                         "guard_decision": guard_decision.decision,
