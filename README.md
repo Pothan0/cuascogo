@@ -15,7 +15,7 @@ A legacy four-loop concurrency/latency demo remains available for the original s
 
 The challenge asks for an agent that sees the screen and acts in under a second. **This build does not meet that target with a hosted model, and no configuration in this repo does.** The dominant cost is the model call: one reasoning call per action.
 
-Measured on the Windows desktop runs recorded in this repo (Azure `gpt-4.1-mini`, Foundry v1 Responses API, high-detail 1600 px screenshots, strict verifier on):
+Measured on the Windows desktop runs summarised below (Azure `gpt-4.1-mini`, Foundry v1 Responses API, high-detail 1600 px screenshots, strict verifier on):
 
 | Task | Steps | Wall time | Model time | Share of wall time | Per-step model call p50 / p95 / max |
 |---|---:|---:|---:|---:|---|

@@ -151,7 +151,7 @@ Task 2 trace `task_traces/task_20261224_220514_14481`:
 
 Question from user: per-step latency (~10–20 s) is too high; explore deep latency reductions, including whether to shift from a VLM to a text/decision model.
 
-See `docs/LATENCY_RESEARCH.md` for the research survey and recommendation, and `experiments/latency_probe.py` for the reproducible synthetic probe. Results below are appended as experiments complete.
+`experiments/latency_probe.py` is the reproducible synthetic probe; its raw results are in `experiments/results/` and the summary is in §11.
 
 ### 4.1 Deployment inventory (same Foundry endpoint)
 
@@ -172,7 +172,7 @@ Implication: we can test a reasoning-capable smaller model (`gpt-5-nano`) withou
 
 ### 4.3 Controlled probe (synthetic UI state, no real desktop capture/input)
 
-`experiments/latency_probe.py` builds a fixed 1600×1000 Start-menu-like screenshot + 18 UIA elements + a realistic task prompt, then calls the model under variants: high-detail 1600/1024/800 px, low-detail 1600/1024, text-only UIA decision, compact low-detail prompt, streaming Responses, chat.completions, and long-prefix caching. Results: _to be filled from `experiments/results/`._
+`experiments/latency_probe.py` builds a fixed 1600×1000 Start-menu-like screenshot + 18 UIA elements + a realistic task prompt, then calls the model under variants: high-detail 1600/1024/800 px, low-detail 1600/1024, text-only UIA decision, compact low-detail prompt, streaming Responses, chat.completions, and long-prefix caching. Results are in `experiments/results/` (raw JSON, 3 reps per condition) and summarised in §11. On `gpt-4.1-mini` a high-detail 1600 px decision had a median of 2.5 s, the text-only decision 1.6-1.8 s, and live element counts with live screenshot size 3.2-8.5 s; `gpt-5-nano` was not faster (2.4-2.6 s median). No variant reached the sub-second budget.
 
 ---
 
@@ -186,7 +186,7 @@ Implication: we can test a reasoning-capable smaller model (`gpt-5-nano`) withou
 | Strict verifier on fresh screenshot before `done` | Accepted / done | Prevents false completion claims; one extra call only on done. |
 | Localized stale guard for pointer actions only | Accepted / done | Avoids dropping typing on unrelated motion; prevents stale clicks. |
 | Instrument latency/tokens before optimizing | Accepted / done | Baseline shows model dominance, observation cost, loop-cost risk. |
-| Switch model to `gpt-5-nano` / text-first decision / low detail | Pending experiment | Must measure latency, tokens, and decision validity first. |
+| Switch model to `gpt-5-nano` / text-first decision / low detail | Measured, not adopted | `gpt-5-nano` was not faster (2.4-2.6 s median vs 2.5 s for `gpt-4.1-mini`), and the text-only decision saves ~0.7 s per call while dropping the screenshot from the decision. Neither changes the order of magnitude; see §11. |
 
 ## 6. Open questions
 
@@ -293,6 +293,6 @@ Controlled probe (`experiments/latency_probe.py`, synthetic UI, 3 reps, results 
 
 Correction to earlier internal write-ups: the ~431 ms per-action figure and the "5 ms local model" in an earlier draft of this work came from an assumed model time and a MobileNetV2 UI classifier, not a measured vision-language model call. Nothing in this repo reproduces a sub-second action with a hosted model. The numbers above are measured, and both the probe scripts and their raw JSON are in the tree.
 
-What would close the gap: a decision path that does not wait on a hosted model, and a step that does not re-observe the whole UI every turn. The decision is the largest single cost by an order of magnitude (2-8 s against 0.5-1.7 s of local work per step), so a local policy is the necessary first move. This repo does not have one; that is the honest state of it.
+What would close the gap: a decision path that does not wait on a hosted model, and a step that does not re-observe the whole UI every turn. The decision is the largest single cost by an order of magnitude (2-8 s against 1.9-5.0 s of everything else per step, that being wall time minus model time across the three runs above), so a local policy is the necessary first move. This repo does not have one; that is the honest state of it.
 
 Caveats: one sample per live task; no prompt caching observed; the same deployment produced calls from 2.0 s to 28.4 s within one day; the two-step success started with File Explorer already one click from Downloads. Raw traces are gitignored because they contain desktop screenshots; the timings are transcribed in `experiments/results/live_baseline_20261224_20261225.md`.
