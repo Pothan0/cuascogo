@@ -287,12 +287,12 @@ Plain statement for the record: **the sub-second action target is not met with a
 | `open calculator and calculate 12 + 8` (failed, step budget) | 20 | 318.74 s | 218.92 s | 69% | 7.25 / 26.10 / 28.37 s (n=20) |
 | `open calculator and add 2 and 3` (Stage 0 check) | 8 | 49.14 s | 33.86 s | 69% | 3.19 / 11.44 / 11.44 s (n=8) |
 
-Local phases from the same runs: capture + Set-of-Mark 60-420 ms per observation; UIA snapshot 1.0-1.2 s per fresh observation; action dispatch 70 ms for a click up to ~2 s with typing or waits; settle 0.4-1.6 s typical and 1.0-3.7 s per step in the 20-step run.
+Local phases from the same runs: capture + Set-of-Mark 60-420 ms per observation; UIA snapshot 1.0-1.2 s per fresh observation; action dispatch 35-140 ms per action plus any requested wait; settle 1.1-2.6 s per step (3.7 s per step in the 20-step run), with the settle loop alone at 0.4-1.6 s.
 
 Controlled probe (`experiments/latency_probe.py`, synthetic UI, 3 reps, results in `experiments/results/`): `gpt-4.1-mini` high-detail 1600 px median 2.5 s; text-only decision 1.6-1.8 s; live element counts and screenshot size 3.2-8.5 s; `gpt-5-nano` 2.4-2.6 s.
 
 Correction to earlier internal write-ups: the ~431 ms per-action figure and the "5 ms local model" in an earlier draft of this work came from an assumed model time and a MobileNetV2 UI classifier, not a measured vision-language model call. Nothing in this repo reproduces a sub-second action with a hosted model. The numbers above are measured, and both the probe scripts and their raw JSON are in the tree.
 
-What would close the gap: a decision path that does not wait on a hosted model, and a step that does not re-observe the whole UI every turn. The decision is the largest single cost by an order of magnitude (2-8 s against 1.9-5.0 s of everything else per step, that being wall time minus model time across the three runs above), so a local policy is the necessary first move. This repo does not have one; that is the honest state of it.
+What would close the gap: a decision path that does not wait on a hosted model, and a step that does not re-observe the whole UI every turn. The decision is the largest single cost: 69-71% of wall time, roughly twice the 1.9-5.0 s that everything else in a step costs (wall time minus model time across the three runs above). A local policy is the necessary first move; this repo does not have one, and that is the honest state of it.
 
 Caveats: one sample per live task; no prompt caching observed; the same deployment produced calls from 2.0 s to 28.4 s within one day; the two-step success started with File Explorer already one click from Downloads. Raw traces are gitignored because they contain desktop screenshots; the timings are transcribed in `experiments/results/live_baseline_20261224_20261225.md`.

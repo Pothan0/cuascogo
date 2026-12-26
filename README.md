@@ -29,8 +29,8 @@ Everything the agent does locally is a small share of that:
 |---|---|
 | Screen capture + Set-of-Mark encode | 60-420 ms per observation (standalone snapshot median 75 ms, n=12) |
 | UI Automation snapshot | 1.0-1.2 s per fresh observation |
-| Action dispatch | 70 ms for a click; up to ~2 s when typing or when the action includes a wait |
-| Post-action settle | 0.4-1.6 s typical (1.0-3.7 s per step in the 20-step run) |
+| Action dispatch | 35-140 ms per action (click/type/key), plus the seconds the model asks for when it chooses a `wait` |
+| Post-action settle | 1.1-2.6 s per step in the live runs (3.7 s per step in the 20-step run); the settle loop alone measures 0.4-1.6 s |
 
 The controlled probe says the same thing with no desktop in the loop (`experiments/latency_probe.py`, synthetic UI state, 3 reps per condition, raw results in `experiments/results/`):
 
@@ -41,7 +41,7 @@ The controlled probe says the same thing with no desktop in the loop (`experimen
 | live element counts and live screenshot size | 3.2-8.5 s |
 | `gpt-5-nano`, high-detail 1600 px | 2.4-2.6 s |
 
-One hosted decision therefore costs 2-8 s in the best measured case, before any local work. The sub-second target is not reachable by tuning the local loop: the decision step is an order of magnitude larger than everything else, so it needs a decision path that does not wait on a hosted model.
+One hosted decision therefore costs 2-8 s in the best measured case, before any local work. The sub-second target is not reachable by tuning the local loop: the decision is the largest single cost and is roughly twice everything else in a step combined (69-71% of wall time), so it needs a decision path that does not wait on a hosted model.
 
 What the legacy demo's numbers are not: `--sim`, `--bench`, `--scenario` and `run_bench.py` report sub-second action latencies, but they run against a **simulated** model stream (a fixed 200 ms time-to-first-token plus a 50 ms per-call sleep) and a simulated screen. They measure the local loop and the staleness guard, not agent performance with a model.
 
