@@ -1,6 +1,17 @@
-"""Run concurrent agent (sim) for N seconds, then print benchmark report."""
+"""Run concurrent agent (sim) for N seconds, then print benchmark report.
+
+Needs Python 3.11+: the legacy infer loop in agent.py uses asyncio.timeout.
+"""
 import asyncio
 import sys
+
+if sys.version_info < (3, 11):
+    sys.exit(
+        "run_bench.py needs Python 3.11 or newer: the legacy infer loop uses "
+        f"asyncio.timeout, which this interpreter ({sys.version.split()[0]}) "
+        "does not have. The task-first modes (agent.py --task, --live) do not "
+        "need it."
+    )
 
 import agent
 

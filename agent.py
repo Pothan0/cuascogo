@@ -5816,6 +5816,16 @@ def _reset_bus_state() -> None:
     bus.task_reports.clear()
 
 
+def _require_python_311(what: str) -> None:
+    """The legacy four-loop demo uses asyncio.timeout, which needs Python 3.11+."""
+    if sys.version_info < (3, 11):
+        raise SystemExit(
+            f"{what} needs Python 3.11 or newer (asyncio.timeout); this is "
+            f"{sys.version.split()[0]}. The task-first modes (--task, --live) "
+            "do not need it."
+        )
+
+
 async def main(
     sim: bool = True,
     bench: bool = False,
@@ -5826,10 +5836,12 @@ async def main(
 ):
     _reset_bus_state()
     if bench:
+        _require_python_311("--bench")
         await sequential_baseline()
         return
 
     if scenario:
+        _require_python_311("--scenario")
         await scenario_change_mind()
         return
 
@@ -5843,6 +5855,7 @@ async def main(
             bus.running = False
             return
         # Legacy 4-loop latency simulator (also used by run_bench.py)
+        _require_python_311("--sim (the legacy four-loop demo)")
         tasks = [
             observe(sim=True),
             listen(sim=True),

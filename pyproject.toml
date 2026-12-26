@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scogo-computer-use-agent"
+version = "0.1.0"
+description = "Task-first Windows computer-use agent prototype built for the Scogo AI internship challenge"
+readme = "README.md"
+# The legacy four-loop demo (--sim, --bench, --scenario, run_bench.py) uses
+# asyncio.timeout, added in 3.11. The offline --task demo also runs on 3.10.
+requires-python = ">=3.11"
+dependencies = [
+    "python-dotenv>=1.0.1",
+    "Pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+live = [
+    "openai>=2.0.0",
+    "google-genai>=1.0.0",
+    "mss>=10.0.0",
+    "pyautogui>=0.9.54",
+    "pyperclip>=1.8.2",
+    "SpeechRecognition>=3.10.0",
+    "pyaudio>=0.2.14",
+    "dxcam>=0.0.5",
+    "opencv-python>=4.9.0",
+    "numpy>=1.26",
+    "comtypes>=1.4.0",
+]
