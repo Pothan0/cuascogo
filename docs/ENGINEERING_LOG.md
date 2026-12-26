@@ -246,3 +246,53 @@ Trace folders contain `steps.jsonl`, `metrics.json`, and step JPEGs under `task_
 - Startup/TTFA: process→accept `1,495.6 ms`, queue `0.3 ms`, process→task `1,495.8 ms`, TTFA `12,772.3 ms`, first dispatch complete `12,866.3 ms`, process→first action `14,268.1 ms`.
 - Causal records: `8` (`7 action`, `1 done_verified`), `1 fresh_observe` + `7 settle_reuse`, no image/raw/thought/prompt keys in `causal.jsonl`; step p50/p95 `5,444/13,061 ms`, model `3,186/11,445 ms`, settle `1,235/2,184 ms`, inter-action p50 `3,247 ms` (`n=6`).
 - Not a speed claim: run had 8 steps vs the 13-step baseline, so total-time delta is not attributed to Stage 0. It confirms clean live telemetry and removal of the task-critical preconnect wait; cold client cost is now explicit in `client_wait_ms`.
+
+---
+
+## 9. Stage 1 — versioned state, readiness certificates, single-writer executor (2026-12-25)
+
+`cua_runtime.py` (new module) adds the local half of the loop. No cloud calls, and no images stored in state or transition records.
+
+- **`StateStore`**: versioned snapshots (256x144 full thumbnail, 64x36 watch grid, UIA elements), with `plan_generation` tracked separately from `state_version`; background observer commits; mixed/incoherent-commit accounting; bounded transition history.
+- **`PlanBinding` + `SingleWriterExecutor`**: every action is bound to the snapshot version and generation it was planned against and passes a single-writer guard before dispatch. Rejections are explicit: `stale_version`, `stale_evicted`, `incomplete_observation`, `incoherent_observation`, `superseded_generation`, `cancelled`.
+- **Readiness certificates**: an observation is dispatchable only when the screen was stable for the required window.
+- **Observer thread**: 20 FPS active / 5 FPS idle, mean sample 1.44 ms, hooks installed.
+- **`agent.py`** drives the live task loop through the store and executor and records every guard decision in the causal trace.
+
+Bench (`experiments/results/stage1_observer_bench_20261225.json`, 2026-12-25): observer thread 6.87% of one core at 20 FPS active (16 FPS effective), 1.25% at 5 FPS idle, 78 samples, 0 errors; capture-only baseline used 214% of one core in the process.
+
+Tests: `tests/test_stage1.py`.
+
+## 10. Stage 2 — guarded micro-plans and the launch heuristic (2026-12-25)
+
+Single commit `31915d9`.
+
+- **Micro-plans**: the parser accepts up to 4 sub-actions in one model reply, and the task loop runs them in order, re-reading the runtime snapshot and generation before each sub-step so one sub-step cannot invalidate the next.
+- **Postcondition validators** (`_micro_step_postcondition`): element present and enabled, expected token in the foreground title, target-region pixel diff, UIA value/focus change.
+- **Composite `launch` action**: Win+R, type the app command, Enter, with a Start-search fallback if the Run dialog never appears. `_apply_launch_heuristic` rewrites a click to `launch` only while the requested app is not yet foreground and the click targets the Start/Search surface or repeats a no-effect target; it leaves clicks alone when the element name already matches the app.
+- **Executor tolerance**: a version advance no longer rejects a plan when a fresh target-region fingerprint still matches.
+- **80 ms post-dispatch window** in which observer background commits cannot bump `plan_generation` (the Stage 1 "defer background commits while an action is pending" work finished).
+
+Tests: `tests/test_stage1.py` grew to 27 passing, 1 skipped.
+
+Known inert parts, kept rather than redesigned: `micro_plan` is accepted by the parser and the executor, but the prompt and schema never ask for one, so no current model reply produces it; `_micro_step_postcondition` is defined but not yet called. Both need a prompt change and a measurement before they do anything.
+
+## 11. Timing against the sub-second target (2026-12-26)
+
+Plain statement for the record: **the sub-second action target is not met with a hosted model.** The dominant cost is model reasoning time, not the local loop.
+
+| Run | Steps | Wall | Model time | Share | Per-step model call p50 / p95 / max |
+|---|---:|---:|---:|---:|---|
+| `open file explorer and open downloads` | 2 | 31.58 s | 22.59 s | 71% | 9.81 / 15.05 / 15.05 s (n=2) |
+| `open calculator and calculate 12 + 8` (failed, step budget) | 20 | 318.74 s | 218.92 s | 69% | 7.25 / 26.10 / 28.37 s (n=20) |
+| `open calculator and add 2 and 3` (Stage 0 check) | 8 | 49.14 s | 33.86 s | 69% | 3.19 / 11.44 / 11.44 s (n=8) |
+
+Local phases from the same runs: capture + Set-of-Mark 60-420 ms per observation; UIA snapshot 1.0-1.2 s per fresh observation; action dispatch 70 ms for a click up to ~2 s with typing or waits; settle 0.4-1.6 s typical and 1.0-3.7 s per step in the 20-step run.
+
+Controlled probe (`experiments/latency_probe.py`, synthetic UI, 3 reps, results in `experiments/results/`): `gpt-4.1-mini` high-detail 1600 px median 2.5 s; text-only decision 1.6-1.8 s; live element counts and screenshot size 3.2-8.5 s; `gpt-5-nano` 2.4-2.6 s.
+
+Correction to earlier internal write-ups: the ~431 ms per-action figure and the "5 ms local model" in an earlier draft of this work came from an assumed model time and a MobileNetV2 UI classifier, not a measured vision-language model call. Nothing in this repo reproduces a sub-second action with a hosted model. The numbers above are measured, and both the probe scripts and their raw JSON are in the tree.
+
+What would close the gap: a decision path that does not wait on a hosted model, and a step that does not re-observe the whole UI every turn. The decision is the largest single cost by an order of magnitude (2-8 s against 0.5-1.7 s of local work per step), so a local policy is the necessary first move. This repo does not have one; that is the honest state of it.
+
+Caveats: one sample per live task; no prompt caching observed; the same deployment produced calls from 2.0 s to 28.4 s within one day; the two-step success started with File Explorer already one click from Downloads. Raw traces are gitignored because they contain desktop screenshots; the timings are transcribed in `experiments/results/live_baseline_20261224_20261225.md`.

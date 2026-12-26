@@ -11,6 +11,44 @@ A legacy four-loop concurrency/latency demo remains available for the original s
 
 ---
 
+## Timing: the sub-second target is not met
+
+The challenge asks for an agent that sees the screen and acts in under a second. **This build does not meet that target with a hosted model, and no configuration in this repo does.** The dominant cost is the model call: one reasoning call per action.
+
+Measured on the Windows desktop runs recorded in this repo (Azure `gpt-4.1-mini`, Foundry v1 Responses API, high-detail 1600 px screenshots, strict verifier on):
+
+| Task | Steps | Wall time | Model time | Share of wall time | Per-step model call p50 / p95 / max |
+|---|---:|---:|---:|---:|---|
+| `open file explorer and open downloads` | 2 | 31.58 s | 22.59 s | 71% | 9.81 s / 15.05 s / 15.05 s (n=2) |
+| `open calculator and calculate 12 + 8` (failed, hit the step budget) | 20 | 318.74 s | 218.92 s | 69% | 7.25 s / 26.10 s / 28.37 s (n=20) |
+| `open calculator and add 2 and 3` (Stage 0 instrumented check) | 8 | 49.14 s | 33.86 s | 69% | 3.19 s / 11.44 s / 11.44 s (n=8) |
+
+Everything the agent does locally is a small share of that:
+
+| Local phase | Measured |
+|---|---|
+| Screen capture + Set-of-Mark encode | 60-420 ms per observation (standalone snapshot median 75 ms, n=12) |
+| UI Automation snapshot | 1.0-1.2 s per fresh observation |
+| Action dispatch | 70 ms for a click; up to ~2 s when typing or when the action includes a wait |
+| Post-action settle | 0.4-1.6 s typical (1.0-3.7 s per step in the 20-step run) |
+
+The controlled probe says the same thing with no desktop in the loop (`experiments/latency_probe.py`, synthetic UI state, 3 reps per condition, raw results in `experiments/results/`):
+
+| Condition (`gpt-4.1-mini` unless noted) | Median call latency |
+|---|---:|
+| high-detail 1600 px screenshot | 2.5 s (min 2.0, max 5.3) |
+| text-only UI-Automation decision, no screenshot | 1.6-1.8 s |
+| live element counts and live screenshot size | 3.2-8.5 s |
+| `gpt-5-nano`, high-detail 1600 px | 2.4-2.6 s |
+
+One hosted decision therefore costs 2-8 s in the best measured case, before any local work. The sub-second target is not reachable by tuning the local loop: the decision step is an order of magnitude larger than everything else, so it needs a decision path that does not wait on a hosted model.
+
+What the legacy demo's numbers are not: `--sim`, `--bench`, `--scenario` and `run_bench.py` report sub-second action latencies, but they run against a **simulated** model stream (a fixed 200 ms time-to-first-token plus a 50 ms per-call sleep) and a simulated screen. They measure the local loop and the staleness guard, not agent performance with a model.
+
+Where the numbers live: raw per-step traces (`task_traces/`) contain desktop screenshots and are gitignored. The timings and token counts from the three runs above are transcribed, without images or prompts, in [`experiments/results/live_baseline_20261224_20261225.md`](experiments/results/live_baseline_20261224_20261225.md).
+
+---
+
 ## Why the architecture was reevaluated
 
 The previous live agent was a **stateless one-step reflex**: it captured the latest frame, sent a flat UIA element list + a low-detail screenshot, got one action, executed it, and stopped (`completed_intent_seq` blocked any follow-up). That was a good concurrency demo, but not a task-execution agent: it had no task history, no action-result feedback, no reflection, no completion check, and no way to continue across steps. Supplying one pre-known click coordinate worked; general task completion did not.
@@ -87,7 +125,7 @@ Providers: Azure Responses API maps `input_tokens`/`output_tokens`/`total_tokens
 
 ### Live baseline (single-run sample)
 
-Local Windows run on 2026-12-24 with Azure `gpt-4.1-mini` (Foundry v1 Responses API, `TASK_SCREENSHOT_DETAIL=high`, 1600px screenshots, `TASK_MAX_STEPS=20`, strict verifier enabled):
+Local Windows run on 2026-12-24 with Azure `gpt-4.1-mini` (Foundry v1 Responses API, `TASK_SCREENSHOT_DETAIL=high`, 1600px screenshots, `TASK_MAX_STEPS=20`, strict verifier enabled; redacted timings in `experiments/results/live_baseline_20261224_20261225.md`):
 
 | Task | Result | Steps / model calls | Wall time | Tokens (input / output / total) | Model time | Step-call latency p50 / p95 / max |
 |---|---|---|---:|---|---:|---:|---|
@@ -106,6 +144,12 @@ Task `open calculator and add 2 and 3` -> verified `done` in `49.14 s`, `8` step
 - Startup separation: process to task accept `1.496 s`, queue wait `0.000 s`, process to task start `1.496 s`, TTFA `12.772 s`, first dispatch complete `12.866 s`.
 - Causal telemetry: `8` records (`7` `action`, `1` `done_verified`), observation sources `1` `fresh_observe` + `7` `settle_reuse`; step `p50/p95=5.44/13.06 s`, model `3.19/11.44 s`, settle `1.24/2.18 s`; `causal.jsonl` contains no image/raw-prompt fields.
 - Interpretation: this run validates the Stage 0 instrumentation and preconnect isolation, not an architecture speedup. It used 8 steps versus the 13-step Calculator baseline above, so the total-time difference is not attributed to preconnect alone; the cold client cost is now visible instead of hidden in a preconnect wait.
+
+---
+
+## Requirements
+
+Python 3.11+ — declared in `pyproject.toml` (`requires-python = ">=3.11"`). The legacy four-loop demo (`--sim`, `--bench`, `--scenario`, `run_bench.py`) uses `asyncio.timeout` and needs 3.11+; on an older interpreter those modes stop with a clear message instead of failing part-way through a run. The offline `--task` demo does not need 3.11 (checked on 3.10) and needs only `python-dotenv` and `Pillow`.
 
 ---
 
@@ -154,10 +198,16 @@ See `.env.example` for all task/live settings; never commit `.env`.
 ## Files
 
 - `agent.py` — task-first loop, UIA+SoM observation, Azure/Gemini task calls, verifier, action executor, trace writer, supervisor, legacy simulator/benchmark
-- `run_bench.py` — legacy concurrent simulator benchmark
-- `requirements.txt` — dependencies (sim task mode needs only stdlib + Pillow + python-dotenv; live adds capture/input/UI/AI packages)
+- `cua_runtime.py` — versioned state store, readiness certificates, single-writer executor guard (Stage 1)
+- `run_bench.py` — legacy concurrent simulator benchmark (Python 3.11+)
+- `pyproject.toml` — package metadata, `requires-python = ">=3.11"`, live-mode extras
+- `requirements.txt` — dependencies (offline task mode needs only stdlib + Pillow + python-dotenv; live adds capture/input/UI/AI packages)
 - `.env.example` — configuration template
 - `tests/test_stage0.py` — offline/mocked Stage 0 tests for warmup lifecycle, off-loop client wait, causal telemetry, rejection/cancellation records, and summary aggregation
+- `tests/test_stage1.py` — state store, guard decisions, executor, observer and micro-plan tests
+- `tests/test_offline.py` — the offline demo needs no pyautogui and reaches `DONE`
+- `experiments/` — latency and decision probes plus their raw result JSON (`experiments/results/`), including the redacted live-run timings
+- `docs/ENGINEERING_LOG.md` — chronological engineering log, measurements and decisions
 - `COLAB.md` — Colab + local live instructions
 - `.gitignore` — excludes `.env`, `task_traces/`, Python caches
 - `README.md` — this file
@@ -179,8 +229,9 @@ See `.env.example` for all task/live settings; never commit `.env`.
 Checked with unit/mock tests and real local runs:
 - `python -m py_compile agent.py run_bench.py`
 - Stage 0 tests (`python -m pytest tests/test_stage0.py -q`, 6 passed): off-loop Azure client wait timing, warmup start/reuse/cancel + `TASK_PRECONNECT=0`, live-shaped causal trace/metrics persistence with zero preconnect wait, invalid/stale rejection records, cancellation finalization, and causal summary aggregation
-- Offline multi-step task sim: 6 steps + verifier -> `DONE`, `tokens: n/a (simulated run)`, phase totals reconcile with duration, `causal_summary` records 6 outcomes and startup timing
-- Legacy `--bench`, `--scenario`, `run_bench.py 3`
+- Full suite (`python -m pytest tests -q`): 37 passed, 1 skipped — Stage 0, Stage 1 and the offline path
+- Offline multi-step task sim: 6 steps + verifier -> `DONE`, `tokens: n/a (simulated run)`, phase totals reconcile with duration, `causal_summary` records 6 outcomes and startup timing. Needs no pyautogui and no desktop; `tests/test_offline.py` guards that
+- Legacy `--bench`, `--scenario`, `run_bench.py 3` (Python 3.11+; see Requirements)
 - Mocked live pipeline: invalid element ID rejected, element grounding exact center, verification rejection fed back then accepted, barge-in cancelled a slow model call in ~0.17s
 - Metrics tests: Azure Responses / chat.completions / Gemini usage shapes normalized, retry attempts logged with failed vs ok latency, usage retained when post-response JSON parsing fails, aborted calls logged, `metrics.json` + `steps.jsonl` task_end written, offline sim reports tokens as `n/a`
 - Live-path integration smoke test (real dxcam 1600px capture + real UIA 50+ controls + SoM labels + settle + trace writing, with a fake model/executor so zero real input): invalid `E999` rejected, real `E1` resolved through UIA, done verified, `step-XX-*.jpg` + `steps.jsonl` + `metrics.json` written
