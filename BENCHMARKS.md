@@ -2,7 +2,7 @@
 
 Every number here came from code in this repository. They are kept in three separate groups because they measure different things, and mixing them is how a project ends up claiming a result it does not have:
 
-1. **Live desktop runs** — the real agent on a real Windows desktop with a real model. Three runs.
+1. **Live desktop runs** — the real agent on a real Windows desktop with a real model. Three runs are described in detail here; section 2.1 summarises all 40 saved runs.
 2. **Controlled probe** — the decision call in isolation against a synthetic UI state, no desktop input, 3 reps per condition. Raw JSON in `experiments/results/`.
 3. **Local micro-benchmarks** — capture, settle and observer costs, measured on their own.
 
@@ -21,6 +21,37 @@ Provenance: the live-run figures are transcribed from each run's own `metrics.js
 Local work per step — wall time minus model time — is 1.9-5.0 s across those three runs. A hosted decision costs 2-8 s on its own, so tuning the local loop cannot reach the target. A decision path that does not wait on a hosted model is the only thing that can.
 
 ## 2. Live desktop runs
+
+### 2.0 Synthetic before and after (27 December 2026)
+
+Real task loop, guard and Azure gpt-4.1-mini against a drawn Calculator ("add 2 and 3"). No real desktop clicks, small samples. Real desktop results are in `docs/ENGINEERING_LOG.md`.
+
+| Condition | Before the fixes | After |
+|---|---|---|
+| Unrelated corner changes every 1.5 s | 0/4, every plan rejected | 3/3, 18.5-22 s |
+| Buttons shift while the model is thinking | 0/1, every plan rejected | 3/3, 26-31 s, only correct buttons |
+
+**Start-up, `openai` package against `azure_http.py`.** Six runs each, alternating, on the same laptop. Each run did the real start-up work (warm-up, UI Automation, one screen capture that was discarded), then sent a blank image to Azure gpt-4.1-mini. The laptop was in use during some runs, which explains the spread.
+
+| Median (range), seconds | `openai` package | `azure_http.py` |
+|---|---|---|
+| Launch to first decision | 15.2 (13.4-38.8) | 9.1 (7.3-12.1) |
+| Of which waiting for the client | 8.4 (6.9-23.7) | 2.2 (1.3-3.9) |
+| Later calls | about 2.4 | about 2.2 |
+
+The small difference in later calls is within the noise.
+
+### 2.1 All saved runs (24-25 December 2026)
+
+The three runs below are not a success rate. `task_traces/` holds 40 live runs from these two days, before the 27 December fixes:
+
+| Runs | Ended `done` | Hit the step limit | No recorded ending |
+|---|---:|---:|---:|
+| Calculator tasks (26) | 14 | 11 | 1 |
+| Other tasks (14) | 7 | 6 | 1 |
+| **All (40)** | **21** | **17** | **2** |
+
+`done` means the agent's own verifier accepted it, not an independent check. Two of the calculator successes took no action, because an earlier `2 + 3 = 5` was still on screen.
 
 Conditions for all three: Azure AI Foundry v1 Responses API, deployment `gpt-4.1-mini`, `TASK_SCREENSHOT_DETAIL=high`, `TASK_CAPTURE_WIDTH=1600`, `TASK_MAX_STEPS=20`, strict verifier enabled.
 
@@ -119,7 +150,7 @@ What would change the result: a local decision path that returns an action in we
 ## 6. What these numbers do not show
 
 - One sample per live task. These are baselines, not a benchmark suite with repetitions.
-- No prompt caching was observed (`cached_input_tokens=0` on runs 1 and 2), so the repeated static prompt was paid for every call.
+- Runs 1 and 2 show `cached_input_tokens=0`. Later runs did hit the cache: the median over the 369 step calls with saved metrics is about 1,280 of 4,039 input tokens.
 - Large network variance on the measurement day.
 - The probe uses a synthetic UI state and a fixed prompt; it measures the call, not decision quality.
 - The offline simulation's 50 ms call latencies are simulated sleeps, not provider latency.

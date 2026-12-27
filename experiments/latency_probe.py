@@ -301,14 +301,13 @@ def _fresh_payload(img, elements, intent, width=None):
 
 
 async def call_new_client_fresh(img, elements, intent):
-    from openai import AsyncOpenAI
-    c = AsyncOpenAI(base_url=agent._azure_v1_base_url(),
-                    api_key=agent.AZURE_OPENAI_API_KEY, max_retries=0)
+    from azure_http import AzureClient
+    c = AzureClient(agent._azure_v1_base_url(), agent.AZURE_OPENAI_API_KEY)
     try:
         jpeg, prompt = _fresh_payload(img, elements, intent)
         return await call_responses(c, prompt, jpeg, "high")
     finally:
-        await c.close()
+        await c.aclose()
 
 
 async def _fresh_call(img, elements, intent, client, width, detail, text_only):

@@ -140,7 +140,7 @@ Caveats: one sample per task, no prompt caching observed (`cached_input_tokens=0
 
 Task `open calculator and add 2 and 3` -> verified `done` in `49.14 s`, `8` steps (`9` calls), `35,363` tokens (`34,713` input / `650` output; `7,680` cached input). Phase totals reconcile with wall clock: accounted `48.992 s` + overhead `0.148 s` = `49.140 s`. `preconnect_wait_ms=0`; the background Azure warmup is no longer awaited inside `run_task`.
 
-- First model call: `latency_ms=11444.5`, split into `client_wait_ms=4683.0` (cold `openai` import/client construction in a worker thread, timed separately) + `provider_ms=6758.4` (HTTP request). Subsequent calls had `client_wait_ms <= 1.2 ms`.
+- First model call: `latency_ms=11444.5`, split into `client_wait_ms=4683.0` (cold `openai` import/client construction in a worker thread, timed separately) + `provider_ms=6758.4` (HTTP request). Subsequent calls had `client_wait_ms <= 1.2 ms`. This was before `azure_http.py` replaced the `openai` package on 27 December 2026; see `BENCHMARKS.md` section 2.0.
 - Startup separation: process to task accept `1.496 s`, queue wait `0.000 s`, process to task start `1.496 s`, TTFA `12.772 s`, first dispatch complete `12.866 s`.
 - Causal telemetry: `8` records (`7` `action`, `1` `done_verified`), observation sources `1` `fresh_observe` + `7` `settle_reuse`; step `p50/p95=5.44/13.06 s`, model `3.19/11.44 s`, settle `1.24/2.18 s`; `causal.jsonl` contains no image/raw-prompt fields.
 - Interpretation: this run validates the Stage 0 instrumentation and preconnect isolation, not an architecture speedup. It used 8 steps versus the 13-step Calculator baseline above, so the total-time difference is not attributed to preconnect alone; the cold client cost is now visible instead of hidden in a preconnect wait.
@@ -200,6 +200,7 @@ See `.env.example` for all task/live settings; never commit `.env`.
 - `ARCHITECTURE.md` — the design: loop, state store, readiness certifier, single-writer executor, verifier, and where each piece breaks
 - `BENCHMARKS.md` — every measured number, what it was measured on, and the plain statement that the sub-second target is not met
 - `agent.py` — task-first loop, UIA+SoM observation, Azure/Gemini task calls, verifier, action executor, trace writer, supervisor, legacy simulator/benchmark
+- `azure_http.py` — small direct Azure client on `httpx` (Responses, chat.completions, streaming, retries)
 - `cua_runtime.py` — versioned state store, readiness certificates, single-writer executor guard (Stage 1)
 - `docs/challenges-and-solutions.md` (and `.docx`) — what broke, how it was diagnosed, what fixed it, what is still open
 - `run_bench.py` — legacy concurrent simulator benchmark (Python 3.11+)
@@ -207,7 +208,7 @@ See `.env.example` for all task/live settings; never commit `.env`.
 - `requirements.txt` — dependencies (offline task mode needs only stdlib + Pillow + python-dotenv; live adds capture/input/UI/AI packages)
 - `.env.example` — configuration template
 - `tests/test_stage0.py` — offline/mocked Stage 0 tests for warmup lifecycle, off-loop client wait, causal telemetry, rejection/cancellation records, and summary aggregation
-- `tests/test_stage1.py` — state store, guard decisions, executor, observer and micro-plan tests
+- `tests/test_stage1.py` — state store, guard decisions, executor, observer and trace-audit regression tests
 - `tests/test_offline.py` — the offline demo needs no pyautogui and reaches `DONE`
 - `experiments/` — latency and decision probes plus their raw result JSON (`experiments/results/`), including the redacted live-run timings
 - `docs/ENGINEERING_LOG.md` — chronological engineering log, measurements and decisions
@@ -232,7 +233,7 @@ See `.env.example` for all task/live settings; never commit `.env`.
 Checked with unit/mock tests and real local runs:
 - `python -m py_compile agent.py run_bench.py`
 - Stage 0 tests (`python -m pytest tests/test_stage0.py -q`, 6 passed): off-loop Azure client wait timing, warmup start/reuse/cancel + `TASK_PRECONNECT=0`, live-shaped causal trace/metrics persistence with zero preconnect wait, invalid/stale rejection records, cancellation finalization, and causal summary aggregation
-- Full suite (`python -m pytest tests -q`): 37 passed, 1 skipped — Stage 0, Stage 1 and the offline path
+- Full suite (`python -m pytest tests -q`): 71 passed — Stage 0, Stage 1, the Azure client and the offline path
 - Offline multi-step task sim: 6 steps + verifier -> `DONE`, `tokens: n/a (simulated run)`, phase totals reconcile with duration, `causal_summary` records 6 outcomes and startup timing. Needs no pyautogui and no desktop; `tests/test_offline.py` guards that
 - Legacy `--bench`, `--scenario`, `run_bench.py 3` (Python 3.11+; see Requirements)
 - Mocked live pipeline: invalid element ID rejected, element grounding exact center, verification rejection fed back then accepted, barge-in cancelled a slow model call in ~0.17s

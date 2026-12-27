@@ -216,6 +216,18 @@ INFER_TIMEOUT = float(os.getenv("INFER_TIMEOUT", "25.0"))   # legacy one-step ca
 
 # Task-first agent settings -------------------------------------------------
 TASK_MAX_STEPS = int(os.getenv("TASK_MAX_STEPS", "20"))
+# Rejected (never executed) plans have their own allowance so a busy screen
+# cannot use up the action budget.
+TASK_MAX_REPLANS = int(os.getenv("TASK_MAX_REPLANS", "20"))
+# Consecutive waits double up to this cap: one model call per long load.
+TASK_WAIT_MAX = float(os.getenv("TASK_WAIT_MAX", "30"))
+TASK_WAIT_CHANGE_DIFF = 4.0
+# After a new window opens (seconds): time for it to appear, time it must stay
+# still, and the overall limit.
+TASK_WINDOW_APPEAR = 2.0
+TASK_WINDOW_STABLE = 0.3
+TASK_WINDOW_MAX = 3.0
+TASK_WINDOW_STILL_DIFF = 0.3
 TASK_INFER_TIMEOUT = float(os.getenv("TASK_INFER_TIMEOUT", "40.0"))
 TASK_MAX_OUTPUT_TOKENS = int(os.getenv("TASK_MAX_OUTPUT_TOKENS", "500"))
 TASK_CAPTURE_WIDTH = int(os.getenv("TASK_CAPTURE_WIDTH", "1600"))
@@ -300,7 +312,7 @@ def _azure_endpoint_style() -> str:
 
 
 def _azure_v1_base_url() -> str:
-    """Normalize a Foundry v1 endpoint to the base_url expected by AsyncOpenAI."""
+    """Normalize a Foundry v1 endpoint to the base_url every request is built on."""
     ep = AZURE_OPENAI_ENDPOINT.rstrip("/")
     if ep.endswith("/responses"):
         ep = ep[: -len("/responses")]
@@ -353,19 +365,15 @@ def _get_azure_client():
     with _azure_client_init_lock:
         client = _azure_clients.get(style)
         if client is None:
+            from azure_http import AzureClient
+
             if style == "classic":
-                from openai import AsyncAzureOpenAI
-                client = AsyncAzureOpenAI(
-                    azure_endpoint=AZURE_OPENAI_ENDPOINT,
-                    api_key=AZURE_OPENAI_API_KEY,
+                client = AzureClient(
+                    AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY,
                     api_version=AZURE_OPENAI_API_VERSION,
                 )
             else:
-                from openai import AsyncOpenAI
-                client = AsyncOpenAI(
-                    base_url=_azure_v1_base_url(),
-                    api_key=AZURE_OPENAI_API_KEY,
-                )
+                client = AzureClient(_azure_v1_base_url(), AZURE_OPENAI_API_KEY)
             _azure_clients[style] = client
     return client, style
 
@@ -373,13 +381,12 @@ def _get_azure_client():
 async def _preconnect_azure(timeout: float = 3.0) -> bool:
     """Warm the client, DNS/TCP/TLS and keep-alive pool while step 1 observes.
 
-    The first request to the Foundry endpoint otherwise pays `import openai` +
-    AsyncOpenAI construction (~4 s cold in our measurements), DNS/TCP/TLS, and
-    the request itself inside the first model call. Import/construction runs in
-    a worker thread so it overlaps capture setup + UIA/screenshot observation;
-    a harmless HEAD to the base URL returns 404 with no body and leaves a
-    reusable connection in the shared AsyncOpenAI/httpx pool. Best-effort:
-    failures are ignored and never fail the task.
+    The first request to the Foundry endpoint otherwise pays the httpx import,
+    TLS context creation (~1 s together) and DNS/TCP/TLS inside the first model
+    call. Import/construction runs in a worker thread so it overlaps capture
+    setup + UIA/screenshot observation; a harmless HEAD to the base URL returns
+    404 with no body and leaves a reusable connection in the client's pool.
+    Best-effort: failures are ignored and never fail the task.
     """
     if _azure_endpoint_style() != "v1":
         return False
@@ -390,8 +397,8 @@ async def _preconnect_azure(timeout: float = 3.0) -> bool:
     except Exception as e:
         log.debug("[TASK] preconnect skipped: %s", e)
         return False
-    http = getattr(client, "_client", None)
-    if http is None or not hasattr(http, "build_request"):
+    http = getattr(client, "http", None)
+    if http is None:
         return False
     httpx_log = logging.getLogger("httpx")
     old_level = httpx_log.level
@@ -538,6 +545,18 @@ def _screen_size() -> tuple[int, int]:
     import pyautogui
 
     return int(pyautogui.size()[0]), int(pyautogui.size()[1])
+
+
+def _foreground_hwnd() -> int:
+    """Handle of the foreground window (0 on non-Windows / failures)."""
+    if sys.platform != "win32":
+        return 0
+    try:
+        import ctypes
+
+        return int(ctypes.windll.user32.GetForegroundWindow() or 0)
+    except Exception:
+        return 0
 
 
 def _foreground_window_title() -> str:
@@ -899,7 +918,8 @@ def _ui_task_snapshot(timeout: float = 2.5) -> list[dict]:
 def _reasoning_effort_for(deployment: str) -> Optional[str]:
     """Pick reasoning.effort for the Responses API.
 
-    Explicit AZURE_REASONING_EFFORT wins ("none"/"off" disables thinking).
+    Explicit AZURE_REASONING_EFFORT wins. "none"/"off" is sent as "none":
+    leaving it out would run newer models at their slower default effort.
     Otherwise reasoning is enabled only for models known to accept it
     (gpt-5 / o-series); gpt-4.1 and gpt-4o reject reasoning.effort with a 400.
     """
@@ -907,7 +927,8 @@ def _reasoning_effort_for(deployment: str) -> Optional[str]:
     if raw in ("", "auto"):
         return "minimal" if re.match(r"^(gpt-5|o1|o3|o4)", deployment.lower()) else None
     if raw in ("none", "off", "disabled"):
-        return None
+        # gpt-4.x has no reasoning to switch off and rejects the parameter.
+        return None if re.match(r"^gpt-4", deployment.lower()) else "none"
     return raw
 
 
@@ -937,9 +958,9 @@ def _build_prompt(intent: Intent, ui_elements: Optional[list[dict]] = None) -> s
 async def model_stream_azure(frame: Frame, intent: Intent) -> AsyncGenerator[dict, None]:
     """
     Stream a command from an Azure-hosted model (e.g. gpt-4.1 / gpt-5-nano).
-    - Foundry/OpenAI-compatible v1 endpoints: AsyncOpenAI + Responses API with
+    - Foundry/OpenAI-compatible v1 endpoints: Responses API with
       input_image, text.format json_schema, stream=True.
-    - Classic Azure OpenAI resources: AsyncAzureOpenAI + chat.completions with
+    - Classic Azure OpenAI resources: chat.completions with
       image_url, response_format json_schema, stream=True.
     Yields {"complete": cmd_dict}.
     """
@@ -2225,7 +2246,6 @@ def _apply_launch_heuristic(
     params: dict,
     intent_text: str,
     fg_title: str,
-    click_attempts: dict[str, int],
     last_summary: str = "",
     last_element_id: Optional[str] = None,
 ) -> tuple[dict, str]:
@@ -2252,7 +2272,6 @@ def _apply_launch_heuristic(
     if any(alias in ename for alias in aliases):
         return out, ""
     eid = out.get("element_id")
-    target_key = str(eid) if eid else f"{out.get('x')},{out.get('y')}"
     start_like = _fg_is_start_surface(fg_title) or any(
         token in ename for token in ("start", "menu", "tile")
     )
@@ -2265,8 +2284,6 @@ def _apply_launch_heuristic(
     elif last_summary and str(last_summary or "").strip() == str(out.get("summary", "")).strip():
         # repeated identical action summary: escalate
         reason = "repeated_same_action"
-    elif int(click_attempts.get(target_key, 0) or 0) >= 1:
-        reason = "repeated_no_effect_click"
     if not reason:
         return out, ""
     # Use a deterministic composite 'launch' action that opens Run and types the
@@ -2383,7 +2400,18 @@ def _perform_action(params: dict, screen_size: tuple[int, int], dry_run: bool = 
             _type_text_into_focus(cmd)
             time.sleep(0.06)
             pyautogui.press("enter")
-            time.sleep(0.18)
+            # The dialog can take focus before its text box is ready, which
+            # loses the text and leaves it open. Check, then try once more.
+            for _ in range(6):
+                time.sleep(0.1)
+                if not _fg_is_run_dialog(_foreground_window_title()):
+                    break
+            else:
+                pyautogui.hotkey("ctrl", "a")
+                _type_text_into_focus(cmd)
+                time.sleep(0.06)
+                pyautogui.press("enter")
+                time.sleep(0.18)
         else:
             # Run dialog never appeared: fall back to Start search.
             pyautogui.press("win")
@@ -2404,18 +2432,21 @@ def _as_int(value: Any, default: int = 0) -> int:
         return default
 
 
+_SHORTCUT_RE = re.compile(
+    r"(?:(?:ctrl|alt|shift|win)\+)+(?:[a-z0-9]|f\d{1,2}|enter|tab|esc|escape|"
+    r"delete|backspace|space|home|end|pageup|pagedown|up|down|left|right)",
+    re.I,
+)
+
+
 def _normalize_task_command(
-    raw: dict, ui_elements: list[dict]
+    raw: dict, ui_elements: list[dict], instruction: str = ""
 ) -> tuple[Optional[dict], str]:
     """Validate one model JSON step and resolve element_id -> exact coords."""
     if not isinstance(raw, dict):
         return None, "response is not a JSON object"
     action = str(raw.get("action", "")).strip().lower()
-    # Support guarded micro-plans: allow model to return micro_plan list without
-    # setting 'action' explicitly.
-    if not action and isinstance(raw.get("micro_plan"), (list, tuple)):
-        action = "micro_plan"
-    if action not in TASK_ACTIONS and action != "micro_plan":
+    if action not in TASK_ACTIONS:
         return None, (
             f"unknown action {action!r}; use one of {', '.join(TASK_ACTIONS)}"
         )
@@ -2529,31 +2560,21 @@ def _normalize_task_command(
         params["summary"] = f"{action} {src}"
         return params, ""
 
-    if action == "micro_plan":
-        plan_raw = raw.get("micro_plan")
-        if not isinstance(plan_raw, (list, tuple)) or not plan_raw:
-            return None, "micro_plan must be a non-empty list of action objects"
-        if len(plan_raw) > 4:
-            return None, "micro_plan too long (max 4)"
-        plan: list[dict] = []
-        for i, item in enumerate(plan_raw):
-            if not isinstance(item, dict):
-                return None, f"micro_plan item {i} is not an object"
-            a = str(item.get("action", "") or "").strip().lower()
-            if not a or a not in TASK_ACTIONS:
-                return None, f"micro_plan item {i} has invalid action {a!r}"
-            plan.append(dict(item))
-        params["action"] = "micro_plan"
-        params["plan"] = plan
-        params["summary"] = f"micro_plan k={len(plan)}"
-        return params, ""
-
     if action == "type":
         text = str(raw.get("text", "") if raw.get("text") is not None else "")
         if not text:
             return None, "type needs non-empty text"
         if len(text) > 4000:
             return None, "text is too long (>4000 chars); split it across steps"
+        if (
+            _SHORTCUT_RE.fullmatch(text.strip())
+            and text.strip().lower() not in instruction.lower()
+        ):
+            # The model sometimes asks to type "ctrl+a" instead of pressing it.
+            params["action"] = "key"
+            params["text"] = text.strip()
+            params["summary"] = f"key {params['text']}"
+            return params, ""
         params["text"] = text
         params["summary"] = f'type "{_short(text, 70)}"'
         return params, ""
@@ -2654,6 +2675,8 @@ def _verify_schema() -> dict:
 def _to_gemini_schema(schema: dict) -> dict:
     out: dict[str, Any] = {}
     for k, v in schema.items():
+        if k == "additionalProperties":
+            continue  # Gemini rejects the whole request with a 400
         if k == "type" and isinstance(v, str):
             out[k] = v.upper()
         elif k == "properties" and isinstance(v, dict):
@@ -2820,6 +2843,7 @@ async def _call_model_json(
                         }
                     },
                     max_output_tokens=max_tokens,
+                    store=False,  # requests carry desktop screenshots
                 )
                 effort = _reasoning_effort_for(AZURE_OPENAI_DEPLOYMENT)
                 if effort:
@@ -3333,71 +3357,57 @@ def _action_still_fresh(
     return True
 
 
+_POINTER_ACTIONS = ("click", "double_click", "right_click", "drag")
+TASK_TARGET_MOVE_TOLERANCE = 8      # normalized 0-1000 units
+TASK_TARGET_CHANGED_PIXELS = 4      # in a small thumbnail window
+
+
+def _target_confirmed(
+    params: dict,
+    planned: list[dict],
+    current: list[dict],
+    old_thumb: bytes,
+    new_thumb: bytes,
+) -> bool:
+    """Is the planned target still the same control in the same place?
+
+    Named controls are matched by role, name and position. Targets known only
+    by coordinates fall back to a strict pixel comparison around the point.
+    """
+    points = []
+    eid = params.get("element_id")
+    want = next((e for e in planned if e.get("id") == eid), None) if eid else None
+    if want is not None and current:
+        if not any(
+            e.get("role") == want.get("role")
+            and e.get("name") == want.get("name")
+            and abs(e["x"] - want["x"]) <= TASK_TARGET_MOVE_TOLERANCE
+            and abs(e["y"] - want["y"]) <= TASK_TARGET_MOVE_TOLERANCE
+            for e in current
+        ):
+            return False
+    else:
+        points.append((params.get("x", 500), params.get("y", 500)))
+    if params.get("action") == "drag":
+        points.append((params.get("end_x", 500), params.get("end_y", 500)))
+    size = TASK_THUMB_W * TASK_THUMB_H
+    if len(old_thumb or b"") != size or len(new_thumb or b"") != size:
+        return not points
+    for nx, ny in points:
+        col = min(TASK_THUMB_W - 1, int(nx / 1000 * TASK_THUMB_W))
+        row = min(TASK_THUMB_H - 1, int(ny / 1000 * TASK_THUMB_H))
+        changed = 0
+        for y in range(max(0, row - 5), min(TASK_THUMB_H, row + 6)):
+            for x in range(max(0, col - 8), min(TASK_THUMB_W, col + 9)):
+                i = y * TASK_THUMB_W + x
+                changed += abs(old_thumb[i] - new_thumb[i]) >= 20
+        if changed >= TASK_TARGET_CHANGED_PIXELS:
+            return False
+    return True
+
+
 def _task_active(intent_seq: int) -> bool:
     return bool(bus.running and bus.intent_seq == intent_seq)
-
-
-def _micro_step_postcondition(
-    params: dict,
-    before_elements: list[dict],
-    after_elements: list[dict],
-    before_thumb: bytes,
-    after_thumb: bytes,
-    fg_before: str,
-    fg_after: str,
-) -> dict:
-    """Run lightweight validators for a micro-step postcondition.
-
-    Returns dict with booleans: element_ok, region_ok, fg_ok, ui_ok.
-    """
-    out = {"element_ok": False, "region_ok": False, "fg_ok": False, "ui_ok": False}
-    try:
-        action = str(params.get("action", "") or "").lower()
-        expect = params.get("expect") or ""
-        expect = str(expect).strip().lower() if expect else ""
-        # Element presence/identity checks
-        eid = str(params.get("element_id") or "")
-        if eid:
-            for el in after_elements:
-                if str(el.get("id") or "").upper() == str(eid).upper():
-                    # basic enabled/visible check
-                    enabled = el.get("enabled", True)
-                    if enabled:
-                        out["element_ok"] = True
-                    # element value match if expected provided
-                    if expect and expect in str(el.get("name", "") or "").lower():
-                        out["element_ok"] = True
-                    break
-        # Foreground/title checks for obvious launches or app focus
-        if action in ("launch", "key"):
-            text = str(params.get("text") or "").lower()
-            if text:
-                if text in str(fg_after or "").lower() or any(text in (el.get("name") or "").lower() for el in after_elements):
-                    out["fg_ok"] = True
-        # also honor explicit expect tokens for foreground
-        if expect and expect in str(fg_after or "").lower():
-            out["fg_ok"] = True
-        # Region diff check: if visual change around target location increased.
-        try:
-            x = int(params.get("x", 500) or 500)
-            y = int(params.get("y", 500) or 500)
-            rd = _task_region_diff(before_thumb or b"", after_thumb or b"", x, y)
-            if rd >= TASK_CHANGED_DIFF:
-                out["region_ok"] = True
-            # If no region change but expect token present in element text, mark region_ok
-            if not out["region_ok"] and expect:
-                if any(expect in str(el.get("name") or "").lower() for el in after_elements):
-                    out["region_ok"] = True
-        except Exception:
-            pass
-        # UIA value/focus change detection
-        try:
-            out["ui_ok"] = _ui_change_detected(before_elements or [], after_elements or [])
-        except Exception:
-            out["ui_ok"] = False
-    except Exception:
-        pass
-    return out
 
 
 def _capture_watch_thumb(capture: _TaskCapture, full_thumb: Optional[bytes] = None) -> bytes:
@@ -3440,6 +3450,151 @@ def _ui_change_detected(before: list[dict], after: list[dict]) -> bool:
     return False
 
 
+@dataclass
+class _ScreenRead:
+    """One screen read: UIA controls + labelled screenshot + window title."""
+
+    elements: list[dict]
+    jpeg: Optional[bytes]
+    thumb: bytes
+    dims: Optional[tuple[int, int]]
+    fg: str
+    coherent: bool        # nothing changed during the read
+    window_stable: bool   # the same window stayed in front
+    attempts: int
+    uia_ms: float
+    capture_ms: float
+    fg_ms: float
+    obs: Optional[cua.Observation]
+
+
+async def _read_screen(
+    capture: "_TaskCapture",
+    store: Optional[cua.StateStore],
+    intent_seq: int,
+    source: str,
+    fallback_thumb: bytes = b"",
+    attempts: int = 1,
+) -> _ScreenRead:
+    """Read the screen and commit the result.
+
+    Used by the pre-decision, post-action and verification observations. A
+    read can take a second or more, so only verification retries when the
+    window changes mid-read; actions re-confirm their own target instead.
+    """
+    ms = {"uia": 0.0, "capture": 0.0, "fg": 0.0}
+
+    async def timed(key: str, fn, default, *args):
+        t0 = time.monotonic()
+        try:
+            return await _await_cancellable(
+                asyncio.to_thread(fn, *args), intent_seq
+            )
+        except TaskAborted:
+            raise
+        except Exception as e:
+            log.debug("[TASK] %s: %s read failed: %s", source, key, e)
+            return default
+        finally:
+            ms[key] += (time.monotonic() - t0) * 1000.0
+
+    retries = max(1, attempts) if store is not None else 1
+    attempt = 0
+    while True:
+        attempt += 1
+        token = store.observation_token() if store is not None else None
+        watch_before = (
+            _capture_watch_thumb(capture) if store is not None else b""
+        )
+        elements = await timed("uia", _ui_task_snapshot, [])
+        jpeg, thumb, dims = await timed(
+            "capture", capture.snapshot, (None, fallback_thumb, None),
+            elements, True,
+        )
+        fg = await timed("fg", _foreground_window_title, "")
+        coherent = store.token_consistent(token) if store is not None else True
+        window_stable = (
+            store.window_stable_since(token) if store is not None else True
+        )
+        if window_stable or attempt >= retries:
+            break
+        log.warning(
+            "[TASK] %s: screen changed mid-read (attempt %d/%d)",
+            source, attempt, retries,
+        )
+        await _sleep_cancellable(0.025, intent_seq)
+    obs = None
+    if store is not None:
+        obs = store.commit_observation(
+            elements=elements, jpeg=jpeg, thumb=thumb or b"", dims=dims,
+            fg_title=fg, source=source,
+            watch_thumb=_capture_watch_thumb(capture, thumb),
+            coherent=coherent, at_ms=cua.now_ms(),
+            watch_before=watch_before, window_stable=window_stable,
+        )
+    return _ScreenRead(
+        elements, jpeg, thumb, dims, fg, coherent, window_stable, attempt,
+        ms["uia"], ms["capture"], ms["fg"], obs,
+    )
+
+
+def _add_settle_detail(
+    detail: Optional[dict[str, float]], read: _ScreenRead
+) -> None:
+    if detail is None:
+        return
+    for key, ms in (
+        ("settle_uia_ms", read.uia_ms),
+        ("settle_capture_ms", read.capture_ms),
+        ("settle_fg_ms", read.fg_ms),
+    ):
+        detail[key] = detail.get(key, 0.0) + ms
+
+
+async def _wait_locally(
+    capture: "_TaskCapture", seconds: float, intent_seq: int
+) -> float:
+    """Wait up to `seconds`, returning early once the screen clearly changes."""
+    t0 = time.monotonic()
+    start_thumb = await asyncio.to_thread(capture.thumb)
+    start_fg = await asyncio.to_thread(_foreground_window_title)
+    while (left := seconds - (time.monotonic() - t0)) > 0:
+        await _sleep_cancellable(min(0.5, left), intent_seq)
+        if await asyncio.to_thread(_foreground_window_title) != start_fg:
+            break
+        now_thumb = await asyncio.to_thread(capture.thumb)
+        if _thumb_diff(start_thumb, now_thumb) >= TASK_WAIT_CHANGE_DIFF:
+            break
+    return time.monotonic() - t0
+
+
+async def _wait_for_new_window(
+    capture: "_TaskCapture", before_thumb: bytes, intent_seq: int
+) -> float:
+    """Wait until a newly opened window is on screen and has stopped drawing.
+
+    Windows reports the new foreground window about 0.5 s before its first
+    paint, so title and focus events alone leave the old window in the shot.
+    """
+    t0 = time.monotonic()
+    last = await asyncio.to_thread(capture.thumb)
+    stable_from = t0
+    while True:
+        await _sleep_cancellable(0.04, intent_seq)
+        cur = await asyncio.to_thread(capture.thumb)
+        now = time.monotonic()
+        if _thumb_diff(last, cur) >= TASK_WINDOW_STILL_DIFF:
+            stable_from = now
+        last = cur
+        appeared = _thumb_diff(before_thumb, cur) >= TASK_WAIT_CHANGE_DIFF
+        if appeared and now - stable_from >= TASK_WINDOW_STABLE:
+            break
+        # Small dialogs, or an app that was already showing, change little.
+        if now - t0 >= (TASK_WINDOW_MAX if appeared else TASK_WINDOW_APPEAR):
+            break
+    return (time.monotonic() - t0) * 1000.0
+
+
 async def _settle_after_action(
     capture: _TaskCapture,
     before_thumb: bytes,
@@ -3452,6 +3607,8 @@ async def _settle_after_action(
     risk: Optional[cua.RiskClass] = None,
     info: Optional[dict[str, Any]] = None,
     max_wait_ms: Optional[float] = None,
+    before_hwnd: int = 0,
+    launched: bool = False,
 ):
     """Wait for the UI to finish changing; return the next fresh observation.
 
@@ -3490,6 +3647,10 @@ async def _settle_after_action(
                 cert.status == cua.Readiness.UNKNOWN
                 and risk != cua.RiskClass.IRREVERSIBLE_OUTBOUND
                 and cert.reason in proceed_unknown_reasons
+                # The certifier counts from dispatch; a slow action would
+                # otherwise use up the wait before it even starts.
+                and (time.monotonic() - t_start) * 1000.0
+                >= min(certifier.policy.unknown_after_ms, budget_s * 1000.0)
             ):
                 strategy = "unknown_" + cert.reason
                 break
@@ -3497,6 +3658,12 @@ async def _settle_after_action(
                 strategy = "timeout_" + cert.status.value.lower()
                 break
             await _sleep_cancellable(0.012, intent_seq)
+        window_ms = 0.0
+        hwnd = _foreground_hwnd() if before_hwnd else 0
+        if launched or (hwnd and hwnd != before_hwnd):
+            window_ms = await _wait_for_new_window(
+                capture, before_thumb, intent_seq
+            )
         wait_ms = (time.monotonic() - t_start) * 1000.0
         if detail is not None:
             detail["settle_wait_ms"] = detail.get("settle_wait_ms", 0.0) + wait_ms
@@ -3508,94 +3675,24 @@ async def _settle_after_action(
                 "cert_reason": cert.reason if cert else "",
                 "effect_seen": bool(cert.effect_seen) if cert else None,
                 "wait_ms": round(wait_ms, 1),
+                "new_window_wait_ms": round(window_ms, 1),
                 "cert_checks": polls,
                 "risk": risk.value,
             })
 
-        elements: list[dict] = []
-        jpeg: Optional[bytes] = None
-        thumb: bytes = before_thumb
-        dims: Optional[tuple[int, int]] = None
-        fg = ""
-        coherent = False
-        attempts = 0
-        retries = max(1, int(CUA_OBSERVE_RETRIES))
-        for attempt in range(retries):
-            attempts = attempt + 1
-            token = store.observation_token()
-            t_sub = time.monotonic()
-            try:
-                elements = await _await_cancellable(
-                    asyncio.to_thread(_ui_task_snapshot), intent_seq
-                )
-            except TaskAborted:
-                raise
-            except Exception as e:
-                log.debug("[TASK] settle UIA snapshot failed: %s", e)
-                elements = []
-            finally:
-                if detail is not None:
-                    detail["settle_uia_ms"] = detail.get("settle_uia_ms", 0.0) + (
-                        time.monotonic() - t_sub
-                    ) * 1000.0
-            t_sub = time.monotonic()
-            try:
-                jpeg, thumb, dims = await _await_cancellable(
-                    asyncio.to_thread(capture.snapshot, elements, True),
-                    intent_seq,
-                )
-            except TaskAborted:
-                raise
-            except Exception as e:
-                log.debug("[TASK] settle snapshot failed: %s", e)
-                jpeg, thumb, dims = None, before_thumb, None
-            finally:
-                if detail is not None:
-                    detail["settle_capture_ms"] = (
-                        detail.get("settle_capture_ms", 0.0)
-                        + (time.monotonic() - t_sub) * 1000.0
-                    )
-            t_sub = time.monotonic()
-            try:
-                fg = await _await_cancellable(
-                    asyncio.to_thread(_foreground_window_title), intent_seq
-                )
-            except TaskAborted:
-                raise
-            except Exception:
-                fg = ""
-            finally:
-                if detail is not None:
-                    detail["settle_fg_ms"] = detail.get("settle_fg_ms", 0.0) + (
-                        time.monotonic() - t_sub
-                    ) * 1000.0
-            coherent = store.token_consistent(token)
-            if coherent:
-                break
-            log.warning(
-                "[TASK] observation changed during settle capture (attempt %d/%d)",
-                attempt + 1, retries,
-            )
-            if attempt + 1 < retries:
-                await _sleep_cancellable(0.025, intent_seq)
-        obs = store.commit_observation(
-            elements=elements,
-            jpeg=jpeg,
-            thumb=thumb or b"",
-            dims=dims,
-            fg_title=fg,
-            source="settle_observe",
-            watch_thumb=_capture_watch_thumb(capture, thumb),
-            coherent=coherent,
-            at_ms=cua.now_ms(),
+        read = await _read_screen(
+            capture, store, intent_seq, "settle_observe", before_thumb
         )
+        _add_settle_detail(detail, read)
         if info is not None:
             info.update({
-                "observation_version": obs.version,
-                "observation_coherent": coherent,
-                "observation_attempts": attempts,
+                "observation_version": read.obs.version,
+                "observation_coherent": read.coherent,
+                "observation_attempts": read.attempts,
             })
-        return elements, jpeg, thumb, dims, fg, obs
+        return (
+            read.elements, read.jpeg, read.thumb, read.dims, read.fg, read.obs
+        )
 
     t_start = time.monotonic()
     await _sleep_cancellable(TASK_SETTLE_MIN, intent_seq)
@@ -3650,53 +3747,11 @@ async def _settle_after_action(
         ) * 1000.0
         detail["settle_poll_count"] = detail.get("settle_poll_count", 0.0) + polls
 
-    elements: list[dict] = []
-    jpeg: Optional[bytes] = None
-    dims: Optional[tuple[int, int]] = None
-    thumb = last_thumb
-    t_sub = time.monotonic()
-    try:
-        elements = await _await_cancellable(
-            asyncio.to_thread(_ui_task_snapshot), intent_seq
-        )
-    except TaskAborted:
-        raise
-    except Exception as e:
-        log.debug("[TASK] settle UIA snapshot failed: %s", e)
-    finally:
-        if detail is not None:
-            detail["settle_uia_ms"] = detail.get("settle_uia_ms", 0.0) + (
-                time.monotonic() - t_sub
-            ) * 1000.0
-    t_sub = time.monotonic()
-    try:
-        jpeg, thumb, dims = await _await_cancellable(
-            asyncio.to_thread(capture.snapshot, elements, True), intent_seq
-        )
-    except TaskAborted:
-        raise
-    except Exception as e:
-        log.debug("[TASK] settle snapshot failed: %s", e)
-    finally:
-        if detail is not None:
-            detail["settle_capture_ms"] = detail.get("settle_capture_ms", 0.0) + (
-                time.monotonic() - t_sub
-            ) * 1000.0
-    t_sub = time.monotonic()
-    try:
-        fg = await _await_cancellable(
-            asyncio.to_thread(_foreground_window_title), intent_seq
-        )
-    except TaskAborted:
-        raise
-    except Exception:
-        fg = ""
-    finally:
-        if detail is not None:
-            detail["settle_fg_ms"] = detail.get("settle_fg_ms", 0.0) + (
-                time.monotonic() - t_sub
-            ) * 1000.0
-    return elements, jpeg, thumb, dims, fg
+    read = await _read_screen(
+        capture, None, intent_seq, "settle_observe", last_thumb
+    )
+    _add_settle_detail(detail, read)
+    return read.elements, read.jpeg, read.thumb, read.dims, read.fg
 
 
 _USAGE_FIELDS = (
@@ -4111,8 +4166,6 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
     runtime_observer: Optional[cua.DesktopObserver] = None
     risk_counts: dict[str, int] = {}
     settle_strategy_counts: dict[str, int] = {}
-    # heuristic state: count repeated click attempts per element to escalate
-    click_attempts: dict[str, int] = {}
 
     def _elapsed_ms(t: Optional[float] = None) -> float:
         return round(
@@ -4189,6 +4242,8 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
             intent.text, sim, provider, TASK_MAX_STEPS,
         )
         step_no = 0
+        replans = 0      # plans rejected before execution
+        waits_in_row = 0
         done_claims = 0
         cancelled = False
         pending_obs: Optional[tuple] = None
@@ -4196,7 +4251,14 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
         try:
             while True:
                 _check_active(intent.seq)
-                if step_no >= TASK_MAX_STEPS:
+                if replans >= TASK_MAX_REPLANS:
+                    status = "max_steps"
+                    reason = (
+                        f"screen kept changing: {replans} plans were rejected "
+                        "before execution"
+                    )
+                    break
+                if step_no - replans >= TASK_MAX_STEPS:
                     status = "max_steps"
                     reason = (
                         f"reached step budget ({TASK_MAX_STEPS}) without completion"
@@ -4269,89 +4331,22 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                 else:
                     fresh_observations += 1
                     t_phase = time.monotonic()
-                    observe_uia_ms = observe_capture_ms = observe_fg_ms = 0.0
-                    coherent = True
-                    observe_attempts = 0
-                    retries = (
-                        max(1, int(CUA_OBSERVE_RETRIES))
-                        if runtime_store is not None else 1
-                    )
                     try:
-                        for attempt in range(retries):
-                            observe_attempts = attempt + 1
-                            token = (
-                                runtime_store.observation_token()
-                                if runtime_store is not None else None
-                            )
-                            t_sub = time.monotonic()
-                            try:
-                                elements = await asyncio.to_thread(
-                                    _ui_task_snapshot
-                                )
-                            except Exception as e:
-                                log.debug(
-                                    "[TASK] fresh UIA snapshot failed: %s", e
-                                )
-                                elements = []
-                            observe_uia_ms += (
-                                time.monotonic() - t_sub
-                            ) * 1000.0
-                            t_sub = time.monotonic()
-                            try:
-                                jpeg, thumb, dims = await asyncio.to_thread(
-                                    capture.snapshot, elements, True
-                                )
-                            except Exception as e:
-                                log.debug(
-                                    "[TASK] fresh snapshot failed: %s", e
-                                )
-                                jpeg, thumb, dims = None, b"", None
-                            observe_capture_ms += (
-                                time.monotonic() - t_sub
-                            ) * 1000.0
-                            t_sub = time.monotonic()
-                            try:
-                                fg_title = await asyncio.to_thread(
-                                    _foreground_window_title
-                                )
-                            except Exception:
-                                fg_title = ""
-                            observe_fg_ms += (
-                                time.monotonic() - t_sub
-                            ) * 1000.0
-                            coherent = (
-                                runtime_store.token_consistent(token)
-                                if runtime_store is not None else True
-                            )
-                            if coherent:
-                                break
-                            log.warning(
-                                "[TASK] fresh observation changed mid-read "
-                                "(attempt %d/%d)", attempt + 1, retries,
-                            )
-                            if attempt + 1 < retries:
-                                await _sleep_cancellable(0.025, intent.seq)
+                        read = await _read_screen(
+                            capture, runtime_store, intent.seq, "fresh_observe"
+                        )
                     finally:
                         observe_ms = (time.monotonic() - t_phase) * 1000.0
                         phase_ms["fresh_observe"] += observe_ms
-                    phase_detail_ms["fresh_observe_uia"] += observe_uia_ms
-                    phase_detail_ms["fresh_observe_capture"] += observe_capture_ms
-                    phase_detail_ms["fresh_observe_fg"] += observe_fg_ms
-                    if runtime_store is not None:
-                        obs = runtime_store.commit_observation(
-                            elements=elements,
-                            jpeg=jpeg,
-                            thumb=thumb or b"",
-                            dims=dims,
-                            fg_title=fg_title,
-                            source="fresh_observe",
-                            watch_thumb=_capture_watch_thumb(capture, thumb),
-                            coherent=coherent,
-                            at_ms=cua.now_ms(),
-                        )
-                        obs_version = obs.version
-                        snapshot_id = obs.snapshot_id
-                        obs_generation = obs.plan_generation
+                    elements, jpeg, thumb = read.elements, read.jpeg, read.thumb
+                    dims, fg_title = read.dims, read.fg
+                    phase_detail_ms["fresh_observe_uia"] += read.uia_ms
+                    phase_detail_ms["fresh_observe_capture"] += read.capture_ms
+                    phase_detail_ms["fresh_observe_fg"] += read.fg_ms
+                    if read.obs is not None:
+                        obs_version = read.obs.version
+                        snapshot_id = read.obs.snapshot_id
+                        obs_generation = read.obs.plan_generation
                     else:
                         obs_seq += 1
                         obs_version = obs_seq
@@ -4362,13 +4357,13 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                         "state_version": obs_version,
                         "snapshot_id": snapshot_id,
                         "snapshot_generation": obs_generation,
-                        "observation_coherent": coherent,
-                        "observation_attempts": observe_attempts,
+                        "observation_coherent": read.coherent,
+                        "observation_attempts": read.attempts,
                         "observation_ready_at_ms": _elapsed_ms(),
                         "observe_ms": round(observe_ms, 1),
-                        "observe_uia_ms": round(observe_uia_ms, 1),
-                        "observe_capture_ms": round(observe_capture_ms, 1),
-                        "observe_fg_ms": round(observe_fg_ms, 1),
+                        "observe_uia_ms": round(read.uia_ms, 1),
+                        "observe_capture_ms": round(read.capture_ms, 1),
+                        "observe_fg_ms": round(read.fg_ms, 1),
                     })
                 before_file = trace.save_image(f"step-{step_no:02d}-before.jpg", jpeg)
                 log.info(
@@ -4383,12 +4378,14 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                 )
                 if static_prompt:
                     prompt = _build_task_dynamic_prompt(
-                        intent, step_no, TASK_MAX_STEPS, elements, fg_title,
+                        intent, step_no - replans, TASK_MAX_STEPS, elements,
+                        fg_title,
                         memory, history, dims,
                     )
                 else:
                     prompt = _build_task_prompt(
-                        intent, step_no, TASK_MAX_STEPS, elements, fg_title,
+                        intent, step_no - replans, TASK_MAX_STEPS, elements,
+                        fg_title,
                         memory, history, dims,
                     )
                 causal["prompt_build_ms"] = round(
@@ -4457,7 +4454,9 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                 thought = str(raw.get("thought", "") or "")
                 new_memory = str(raw.get("memory", "") or "").strip()
                 t_parse = time.monotonic()
-                params, err = _normalize_task_command(raw, elements)
+                params, err = _normalize_task_command(
+                    raw, elements, intent.text
+                )
                 causal["parse_ms"] = round(
                     (time.monotonic() - t_parse) * 1000.0, 1
                 )
@@ -4488,73 +4487,6 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                     continue
 
                 action = params["action"]
-                # Micro-plan executor (simple sequential runner): if the planner
-                # returned a micro_plan, execute each sub-action here in order.
-                if action == "micro_plan":
-                    plan = list(params.get("plan") or [])
-                    for sub_raw in plan:
-                        sub_params, sub_err = _normalize_task_command(sub_raw, elements)
-                        if sub_err:
-                            trace.record({"kind": "micro_plan_invalid", "step": step_no, "raw": sub_raw, "error": sub_err})
-                            break
-                        # Build binding and guard
-                        if runtime_executor is not None and runtime_store is not None:
-                            # Refresh snapshot/generation for each micro sub-step to
-                            # avoid stale-version rejections caused by earlier sub-steps.
-                            current_version = runtime_store.current_version()
-                            latest_obs = runtime_store.latest_observation()
-                            current_generation = runtime_store.plan_generation()
-                            candidate_seq = action_seq + 1
-                            candidate_id = f"a{candidate_seq}"
-                            binding = cua.PlanBinding(
-                                action_id=candidate_id,
-                                generation=int(current_generation),
-                                snapshot_version=int(current_version),
-                                snapshot_id=str(latest_obs.snapshot_id) if latest_obs is not None else str(snapshot_id),
-                                risk=cua.classify_risk(sub_params),
-                                params=dict(sub_params),
-                                observed_at_ms=cua.now_ms(),
-                                fg_title=str(fg_title or ""),
-                                speculative=False,
-                            )
-                            guard_decision = runtime_executor.dispatch(
-                                binding,
-                                cancel_check=lambda: _task_active(intent.seq),
-                                current_generation=runtime_store.plan_generation,
-                            )
-                            if not guard_decision.accepted:
-                                trace.record({"kind": "stale_plan", "step": step_no, "raw": sub_raw, "decision": guard_decision.decision})
-                                break
-                            # execute
-                            action_seq += 1
-                            action_id = f"a{action_seq}"
-                            try:
-                                detail = await _await_cancellable(asyncio.to_thread(_perform_action, sub_params, screen_size, sim), intent.seq)
-                            except Exception as e:
-                                trace.record({"kind": "exec_error", "step": step_no, "error": str(e)})
-                                runtime_executor.finish(action_id)
-                                break
-                            # settle
-                            try:
-                                after_elements, after_jpeg, after_thumb, after_dims, fg_after, after_obs = await _settle_after_action(
-                                    capture, thumb, intent.seq, phase_detail_ms,
-                                    store=runtime_store, certifier=runtime_certifier,
-                                    observer=runtime_observer, risk=cua.classify_risk(sub_params),
-                                    info={}, max_wait_ms=TASK_SETTLE_MAX * 1000.0
-                                )
-                            except Exception:
-                                after_elements, after_jpeg, after_thumb, after_dims, fg_after = [], None, thumb, None
-                            # record simple action trace
-                            trace.record({
-                                "kind": "action", "step": step_no, "raw": sub_raw,
-                                "action_id": action_id, "params": sub_params, "result": detail,
-                                "changed": True, "fg_after": fg_after
-                            })
-                            if runtime_executor is not None:
-                                runtime_executor.finish(action_id)
-                    # after running micro-plan, continue to next model decision
-                    memory = new_memory or memory
-                    continue
                 log.info(
                     "[TASK] step %d/%d: %s | thought: %s",
                     step_no, TASK_MAX_STEPS, params["summary"],
@@ -4628,7 +4560,7 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                         ) * 1000.0
                         if sim:
                             v_elements = _sim_task_elements(sim_state)
-                            vjpeg, _vt, vdims = _sim_task_capture(
+                            vjpeg, _vt, _vdims = _sim_task_capture(
                                 sim_state, v_elements
                             )
                             vfg = (
@@ -4637,82 +4569,23 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                                       else "Desktop")
                             )
                         else:
-                            v_retries = (
-                                max(1, int(CUA_OBSERVE_RETRIES))
-                                if runtime_store is not None else 1
+                            read = await _read_screen(
+                                capture, runtime_store, intent.seq,
+                                "verify_observe",
+                                attempts=CUA_OBSERVE_RETRIES,
                             )
-                            vthumb = b""
-                            for v_attempt in range(v_retries):
-                                verify_attempts = v_attempt + 1
-                                vtoken = (
-                                    runtime_store.observation_token()
-                                    if runtime_store is not None else None
-                                )
-                                t_sub = time.monotonic()
-                                try:
-                                    v_elements = await asyncio.to_thread(
-                                        _ui_task_snapshot
-                                    )
-                                except Exception as e:
-                                    log.debug(
-                                        "[TASK] verify UIA snapshot failed: %s", e
-                                    )
-                                    v_elements = []
-                                phase_detail_ms["verify_observe_uia"] += (
-                                    time.monotonic() - t_sub
-                                ) * 1000.0
-                                t_sub = time.monotonic()
-                                try:
-                                    vjpeg, vthumb, vdims = await asyncio.to_thread(
-                                        capture.snapshot, v_elements, True
-                                    )
-                                except Exception as e:
-                                    log.debug(
-                                        "[TASK] verify snapshot failed: %s", e
-                                    )
-                                    vjpeg, vthumb, vdims = None, b"", None
-                                phase_detail_ms["verify_observe_capture"] += (
-                                    time.monotonic() - t_sub
-                                ) * 1000.0
-                                t_sub = time.monotonic()
-                                try:
-                                    vfg = await asyncio.to_thread(
-                                        _foreground_window_title
-                                    )
-                                except Exception:
-                                    vfg = ""
-                                phase_detail_ms["verify_observe_fg"] += (
-                                    time.monotonic() - t_sub
-                                ) * 1000.0
-                                verify_coherent = (
-                                    runtime_store.token_consistent(vtoken)
-                                    if runtime_store is not None else True
-                                )
-                                if verify_coherent:
-                                    break
-                                log.warning(
-                                    "[TASK] verification observation changed "
-                                    "mid-read (attempt %d/%d)",
-                                    v_attempt + 1, v_retries,
-                                )
-                                if v_attempt + 1 < v_retries:
-                                    await _sleep_cancellable(0.025, intent.seq)
-                            if runtime_store is not None:
-                                vobs = runtime_store.commit_observation(
-                                    elements=v_elements,
-                                    jpeg=vjpeg,
-                                    thumb=vthumb or b"",
-                                    dims=vdims,
-                                    fg_title=vfg,
-                                    source="verify_observe",
-                                    watch_thumb=_capture_watch_thumb(
-                                        capture, vthumb
-                                    ),
-                                    coherent=verify_coherent,
-                                    at_ms=cua.now_ms(),
-                                )
-                                verify_obs_version = vobs.version
-                                verify_snapshot_id = vobs.snapshot_id
+                            v_elements, vjpeg = read.elements, read.jpeg
+                            vfg = read.fg
+                            verify_coherent = read.window_stable
+                            verify_attempts = read.attempts
+                            phase_detail_ms["verify_observe_uia"] += read.uia_ms
+                            phase_detail_ms["verify_observe_capture"] += (
+                                read.capture_ms
+                            )
+                            phase_detail_ms["verify_observe_fg"] += read.fg_ms
+                            if read.obs is not None:
+                                verify_obs_version = read.obs.version
+                                verify_snapshot_id = read.obs.snapshot_id
                     finally:
                         verify_observe_ms = (
                             time.monotonic() - t_phase
@@ -4878,12 +4751,35 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                         except Exception:
                             now_thumb = thumb
                         plan_fresh = _action_still_fresh(thumb, now_thumb, params)
+                        if (
+                            plan_fresh
+                            and runtime_store is not None
+                            and action in _POINTER_ACTIONS
+                            and runtime_store.drifted_since(
+                                obs_version, obs_generation
+                            )
+                        ):
+                            # Something changed. Similar-looking buttons defeat
+                            # the pixel check, so confirm the control itself.
+                            try:
+                                now_elements = await _await_cancellable(
+                                    asyncio.to_thread(_ui_task_snapshot),
+                                    intent.seq,
+                                )
+                            except TaskAborted:
+                                raise
+                            except Exception:
+                                now_elements = []
+                            plan_fresh = _target_confirmed(
+                                params, elements, now_elements, thumb, now_thumb
+                            )
                     finally:
                         stale_ms = (time.monotonic() - t_phase) * 1000.0
                         phase_ms["stale_check"] += stale_ms
                     causal["stale_check_ms"] = round(stale_ms, 1)
                     causal["stale_end_at_ms"] = _elapsed_ms()
                     if not plan_fresh:
+                        replans += 1
                         diff_now = _thumb_diff(thumb, now_thumb)
                         log.warning(
                             "[TASK] step %d screen changed while deciding "
@@ -4920,11 +4816,14 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                 # repeatedly with no visible effect, escalate to a typed
                 # launcher (Win+R) to deterministically open apps like Calculator.
                 try:
-                    log.debug("[TASK] planner heuristic: click_attempts=%s", dict(click_attempts))
-                    last_summary = history[-1].get("summary", "") if history else ""
-                    last_element_id = history[-1].get("element_id") if history else None
+                    # Only an action that really ran counts as a repeat; a
+                    # rejected plan being retried is not a failing click.
+                    last = history[-1] if history else {}
+                    if not str(last.get("result", "")).startswith("ok"):
+                        last = {}
                     params, heuristic_reason = _apply_launch_heuristic(
-                        params, intent.text, fg_title, click_attempts, last_summary, last_element_id
+                        params, intent.text, fg_title,
+                        last.get("summary", ""), last.get("element_id"),
                     )
                     if heuristic_reason:
                         log.warning(
@@ -4986,6 +4885,7 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                         "incoherent_observation", "missing_fingerprint",
                     }
                     is_stale = guard_decision.decision in stale_decisions
+                    replans += 1
                     outcome = "stale_rejected" if is_stale else "dispatch_rejected"
                     log.warning(
                         "[TASK] step %d plan rejected by guard: %s (%s) "
@@ -5014,15 +4914,15 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                         "cert_status": guard_decision.cert_status,
                         "image": before_file,
                     })
-                    try:
-                        trace.record({
-                            "kind": "decision_evidence",
-                            "step": step_no,
-                            "watch_diff": None,
-                            "planned_snapshot": guard_decision.snapshot_version,
-                        })
-                    except Exception:
-                        pass
+                    evidence = guard_decision.details or {}
+                    trace.record({
+                        "kind": "decision_evidence",
+                        "step": step_no,
+                        "watch_diff": evidence.get(
+                            "region_diff", evidence.get("global_diff")
+                        ),
+                        "planned_snapshot": guard_decision.snapshot_version,
+                    })
                     extra = {
                         "action": action,
                         "guard_decision": guard_decision.decision,
@@ -5048,6 +4948,7 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                 causal["action_id"] = action_id
                 causal["action"] = action
                 causal["dispatch_start_at_ms"] = _elapsed_ms()
+                hwnd_before = 0 if sim else _foreground_hwnd()
                 t_exec = time.monotonic()
                 exec_ms = 0.0
                 exec_error: Optional[str] = None
@@ -5055,11 +4956,22 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                 try:
                     try:
                         if action == "wait":
-                            await _sleep_cancellable(
-                                params["seconds"], intent.seq
-                            )
-                            detail = f"waited {params['seconds']}s"
+                            secs = float(params["seconds"])
+                            if waits_in_row:
+                                secs = min(
+                                    max(secs, TASK_WAIT_MAX),
+                                    secs * 2 ** waits_in_row,
+                                )
+                            waits_in_row += 1
+                            if sim:
+                                await _sleep_cancellable(secs, intent.seq)
+                            else:
+                                secs = await _wait_locally(
+                                    capture, secs, intent.seq
+                                )
+                            detail = f"waited {secs:.0f}s"
                         else:
+                            waits_in_row = 0
                             detail = await _await_cancellable(
                                 asyncio.to_thread(
                                     _perform_action, params, screen_size, sim
@@ -5156,11 +5068,13 @@ async def run_task(intent: Intent, provider: str, sim: bool = False) -> dict:
                                 risk=action_risk,
                                 info=settle_info,
                                 max_wait_ms=TASK_SETTLE_MAX * 1000.0,
+                                before_hwnd=hwnd_before,
+                                launched=params["action"] == "launch",
                             )
                             after_obs_version = after_obs.version
                             after_snapshot_id = after_obs.snapshot_id
                             after_obs_generation = after_obs.plan_generation
-                            after_obs_coherent = bool(after_obs.coherent)
+                            after_obs_coherent = bool(after_obs.window_stable)
                         else:
                             (
                                 after_elements, after_jpeg, after_thumb,
@@ -5759,46 +5673,6 @@ async def scenario_change_mind(duration: float = 15.0):
 # ============================================================================
 # MAIN
 # ============================================================================
-async def test_inject():
-    """Manual text injector: type a command to inject as an intent (live mode)."""
-    log.info("[TEST] Type a command and press Enter to inject as intent (e.g. 'click the start button')")
-    log.info("[TEST] Type 'quit' to exit")
-
-    loop = asyncio.get_running_loop()
-    q: asyncio.Queue[str] = asyncio.Queue()
-
-    def reader():
-        while True:
-            try:
-                line = input("> ")
-            except (EOFError, KeyboardInterrupt):
-                break
-            loop.call_soon_threadsafe(q.put_nowait, line)
-
-    threading.Thread(target=reader, daemon=True).start()
-
-    while bus.running:
-        try:
-            line = await asyncio.wait_for(q.get(), timeout=0.5)
-        except asyncio.TimeoutError:
-            continue
-        line = line.strip()
-        if not line:
-            continue
-        if line.lower() in ("quit", "exit", "q"):
-            bus.running = False
-            break
-        bus.intent_seq += 1
-        bus.latest_intent = Intent(
-            seq=bus.intent_seq,
-            ts=time.monotonic(),
-            text=line,
-            partial=False,
-        )
-        log.info("[TEST] injected intent seq=%d text=%r", bus.intent_seq, line)
-        bus.changed.set()
-
-
 def _reset_bus_state() -> None:
     """Fresh run state (lets main() be called repeatedly in notebooks/tests)."""
     bus.running = True

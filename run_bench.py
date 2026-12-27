@@ -34,4 +34,7 @@ async def run_concurrent(duration: float = 15.0):
 
 if __name__ == "__main__":
     dur = float(sys.argv[1]) if len(sys.argv) > 1 else 15.0
+    if dur < 6:
+        print("note: the first simulated instruction arrives after 2.5-5 s; "
+              "runs under 6 s may report no actions")
     asyncio.run(run_concurrent(dur))

@@ -3,7 +3,7 @@ python-dotenv>=1.0.1
 Pillow>=10.0.0            # image encode / thumbnail diff (fallback path)
 
 # Cloud inference — configure at least one provider
-openai>=2.0.0             # Azure OpenAI / Foundry Responses API (async streaming)
+httpx>=0.27,<1            # Azure OpenAI / Foundry calls (see azure_http.py)
 google-genai>=1.0.0       # Gemini streaming API (async capable)
 
 # Live mode (local machine only)

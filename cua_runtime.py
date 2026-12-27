@@ -65,10 +65,6 @@ def watch_global_diff(a: bytes, b: bytes) -> float:
     return _abs_diff_bytes(a, b)[0]
 
 
-def watch_changed_pixels(a: bytes, b: bytes) -> int:
-    return _abs_diff_bytes(a, b)[1]
-
-
 def watch_region_diff(
     a: bytes, b: bytes, nx: float, ny: float, pad: int = 3,
     width: int = WATCH_W, height: int = WATCH_H,
@@ -145,6 +141,12 @@ class Observation:
     complete: bool = True
     transition: Optional[dict[str, Any]] = None
     plan_generation: int = 0
+    # Fingerprint from just before the UIA/screenshot read. Comparing it with
+    # `watch_thumb` shows whether a given target moved during the read.
+    watch_before: bytes = b""
+    # The same window stayed in front for the whole read, even if its content
+    # moved. `coherent` is stricter: nothing at all changed.
+    window_stable: bool = True
 
     @property
     def snapshot_id(self) -> str:
@@ -203,6 +205,11 @@ class LatestStateInbox:
             }
 
 
+WINDOW_EVENTS = frozenset({
+    "foreground", "menu_start", "menu_end", "minimize_start", "minimize_end",
+})
+
+
 class StateStore:
     """Monotonic coherent observation store with bounded history.
 
@@ -226,6 +233,7 @@ class StateStore:
         self._transition_seq = 0
         self._event_seq = 0
         self._semantic_event_seq = 0
+        self._window_event_seq = 0
         self._plan_generation = 0
         self._sample_semantic_seq = 0
         self._fg_seq = 0
@@ -293,6 +301,8 @@ class StateStore:
             if not semantic:
                 return
             self._semantic_event_seq += 1
+            if kind in WINDOW_EVENTS:
+                self._window_event_seq += 1
             self._plan_generation += 1
             self._event_dirty = True
             self._dirty = True
@@ -319,8 +329,14 @@ class StateStore:
 
     # ---- persistence/commit ------------------------------------------------
     def _trim_observations_locked(self) -> None:
+        """Evict background commits first: a plan is bound to a full observation."""
         while len(self._observations) > self._max_observations:
-            self._observations.popitem(last=False)
+            victim = next(
+                (v for v, o in self._observations.items() if not o.complete), None
+            )
+            if victim is None or victim == self._version:
+                victim = next(iter(self._observations))
+            del self._observations[victim]
 
     def _make_transition_locked(
         self, from_version: int, to_version: int, at_ms: float,
@@ -564,6 +580,8 @@ class StateStore:
         watch_thumb: Optional[bytes] = None,
         coherent: bool = True,
         at_ms: Optional[float] = None,
+        watch_before: bytes = b"",
+        window_stable: bool = True,
     ) -> Observation:
         at = now_ms() if at_ms is None else float(at_ms)
         with self._lock:
@@ -597,6 +615,8 @@ class StateStore:
                 complete=bool(jpeg is not None and dims is not None),
                 transition=trans,
                 plan_generation=self._plan_generation,
+                watch_before=watch_before or b"",
+                window_stable=bool(window_stable),
             )
             self._latest = obs
             self._observations[self._version] = obs
@@ -629,6 +649,7 @@ class StateStore:
                 "version": self._version,
                 "semantic_event_seq": self._semantic_event_seq,
                 "fg_seq": self._fg_seq,
+                "window_event_seq": self._window_event_seq,
                 "transition_seq": self._transition_seq,
                 "sample_seq": self._sample_seq,
             }
@@ -642,6 +663,27 @@ class StateStore:
                 and int(token.get("semantic_event_seq", -1))
                 == self._semantic_event_seq
                 and int(token.get("fg_seq", -1)) == self._fg_seq
+            )
+
+    def window_stable_since(self, token: Optional[dict[str, Any]]) -> bool:
+        """True if no foreground, menu or minimize change happened."""
+        if not token:
+            return True
+        with self._lock:
+            return (
+                int(token.get("fg_seq", -1)) == self._fg_seq
+                and int(token.get("window_event_seq", -1))
+                == self._window_event_seq
+            )
+
+    def drifted_since(self, version: int, generation: int) -> bool:
+        """True if anything on screen changed since that observation."""
+        with self._lock:
+            obs = self._observations.get(int(version))
+            return bool(
+                obs is None or not obs.coherent or self._dirty
+                or self._version != int(version)
+                or self._plan_generation != int(generation)
             )
 
     def current_version(self) -> int:
@@ -1221,6 +1263,15 @@ class SingleWriterExecutor:
             return False, "missing_fingerprint", {}
         points, global_fallback = self._target_points(obs, params)
         details: dict[str, Any] = {}
+        if obs.watch_before:
+            for x, y, _pad in points:
+                moved = float(self._region_diff_fn(
+                    obs.watch_before, planned_thumb, x, y
+                ))
+                if moved >= self.TARGET_STALE_THRESHOLD:
+                    return False, "incoherent_observation", {
+                        "read_region_diff": round(moved, 3),
+                    }
         for x, y, pad in points:
             diff = float(self._region_diff_fn(
                 planned_thumb, current_thumb, x, y
@@ -1239,6 +1290,47 @@ class SingleWriterExecutor:
                     "global_diff": round(diff, 3),
                 }
         return True, "fingerprint_ok", details
+
+    def _check_drift(
+        self,
+        obs: Observation,
+        binding: PlanBinding,
+        current_version: int,
+        current_generation: Optional[Callable[[], Optional[int]]],
+    ) -> tuple[str, str]:
+        """Decide whether desktop-wide drift alone invalidates the plan.
+
+        Version and generation move whenever anything on the desktop changes
+        (a clock, a notification, a video), so for reversible actions they are
+        not evidence that this plan is stale. `_check_target` compares the
+        foreground window and the pixels at the target instead, and the task
+        loop re-confirms the control itself after any drift. Irreversible
+        actions fail closed on any drift.
+        """
+        if binding.risk != RiskClass.IRREVERSIBLE_OUTBOUND:
+            if not obs.coherent and not obs.watch_before:
+                return "incoherent_observation", (
+                    "plan snapshot changed during collection"
+                )
+            return "", ""
+        if not obs.coherent:
+            return "incoherent_observation", (
+                "plan snapshot changed during collection"
+            )
+        if current_version != int(binding.snapshot_version):
+            return "stale_version", (
+                f"plan v{binding.snapshot_version} != current v{current_version}"
+            )
+        gen_now = (
+            current_generation()
+            if current_generation is not None
+            else self.store.plan_generation()
+        )
+        if int(binding.generation) != int(gen_now):
+            return "superseded_generation", (
+                f"generation {binding.generation} is no longer current ({gen_now})"
+            )
+        return "", ""
 
     def dispatch(
         self,
@@ -1288,97 +1380,48 @@ class SingleWriterExecutor:
                         decision, reason = "incomplete_observation", (
                             "plan snapshot has no full screenshot/UIA observation"
                         )
-                    elif not obs.coherent:
-                        decision, reason = "incoherent_observation", (
-                            "plan snapshot was mixed/incoherent during collection"
-                        )
                     else:
-                        # If the store version advanced since the snapshot, attempt a
-                        # quick fingerprint check with a fresh thumbnail to allow
-                        # dispatch when the relevant target region is unchanged.
-                        if current_version != int(binding.snapshot_version):
-                            # Try a quick fingerprint check: if the planned region
-                            # matches the current fresh thumbnail, allow dispatch
-                            # as long as the semantic generation is still current.
-                            try:
-                                ok, why, fdet = self._check_target(
-                                    obs, binding.params
-                                )
-                                details.update(fdet)
-                                if not ok:
-                                    decision, reason = "stale_version", (
-                                        f"plan v{binding.snapshot_version} != current v{current_version}"
-                                    )
-                                    # fall through to final decision
-                                else:
-                                    # fingerprint ok; continue to generation check
-                                    pass
-                            except Exception:
-                                decision, reason = "stale_version", (
-                                    f"plan v{binding.snapshot_version} != current v{current_version}"
-                                )
-                        # Continue with generation check below (may be revalidated after
-                        # a fingerprint probe).
-                        gen_now = (
-                            current_generation()
-                            if current_generation is not None
-                            else self.store.plan_generation()
+                        decision, reason = self._check_drift(
+                            obs, binding, current_version, current_generation
                         )
-                        if int(binding.generation) != int(gen_now):
-                            # If the store version advanced since the snapshot,
-                            # prefer reporting stale_version (CAS mismatch)
-                            # rather than superseded_generation which is used
-                            # when a UI event changed the plan_generation without
-                            # advancing the committed version.
-                            if current_version != int(binding.snapshot_version):
-                                decision, reason = "stale_version", (
-                                    f"plan v{binding.snapshot_version} != current v{current_version}"
-                                )
-                            else:
-                                decision, reason = "superseded_generation", (
-                                    f"generation {binding.generation} is no longer "
-                                    f"current ({gen_now})"
-                                )
+                        if not decision:
+                            ok, why, details = self._check_target(
+                                obs, binding.params
+                            )
+                            if not ok:
+                                decision, reason = why, why
+                    if not decision:
+                        cert = self.certifier.certify(
+                            self.store, at_ms=at, risk=binding.risk
+                        )
+                        cert_status = cert.status.value
+                        cert_reason = cert.reason
+                        if (
+                            binding.risk == RiskClass.IRREVERSIBLE_OUTBOUND
+                            and cert.status != Readiness.READY
+                        ):
+                            decision = "not_ready"
+                            reason = (
+                                f"irreversible requires READY cert; "
+                                f"got {cert.status.value}:{cert.reason}"
+                            )
                         else:
-                                ok, why, fdet = self._check_target(
-                                    obs, binding.params
-                                )
-                                details.update(fdet)
-                                if not ok:
-                                    decision, reason = why, why
-                                else:
-                                    cert = self.certifier.certify(
-                                        self.store, at_ms=at, risk=binding.risk
-                                    )
-                                    cert_status = cert.status.value
-                                    cert_reason = cert.reason
-                                    if (
-                                        binding.risk
-                                        == RiskClass.IRREVERSIBLE_OUTBOUND
-                                        and cert.status != Readiness.READY
-                                    ):
-                                        decision = "not_ready"
-                                        reason = (
-                                            f"irreversible requires READY cert; "
-                                            f"got {cert.status.value}:{cert.reason}"
-                                        )
-                                    else:
-                                        accepted = True
-                                        decision = "accepted"
-                                        reason = (
-                                            f"v{binding.snapshot_version} verified; "
-                                            f"cert={cert.status.value}:{cert.reason}"
-                                        )
-                                        self._in_flight = binding.action_id
-                                        self._lease_seq += 1
-                                        lease_id = self._lease_seq
-                                        self._accepted += 1
-                                        self.store.mark_action_dispatched(
-                                            binding.action_id,
-                                            binding.risk.value,
-                                            at_ms=at,
-                                            base_version=binding.snapshot_version,
-                                        )
+                            accepted = True
+                            decision = "accepted"
+                            reason = (
+                                f"v{binding.snapshot_version} verified; "
+                                f"cert={cert.status.value}:{cert.reason}"
+                            )
+                            self._in_flight = binding.action_id
+                            self._lease_seq += 1
+                            lease_id = self._lease_seq
+                            self._accepted += 1
+                            self.store.mark_action_dispatched(
+                                binding.action_id,
+                                binding.risk.value,
+                                at_ms=at,
+                                base_version=binding.snapshot_version,
+                            )
             finally:
                 guard_ms = round((time.perf_counter() - t0) * 1000.0, 3)
                 if not accepted:
@@ -1610,13 +1653,25 @@ class DesktopObserver:
                 self._last_capture_ms = cap_ms
             return result
 
-    def sample_now(self) -> Optional[dict[str, Any]]:
-        """Synchronous fast sample for immediate pre-dispatch validation."""
-        if self._stop.is_set() and self._thread is None:
-            return None
-        return self._sample_once()
-
     # ---- Windows hooks / pump ---------------------------------------------
+    @classmethod
+    def _event_relevant(
+        cls, kind: str, hwnd: Any, id_object: int, root: Any, foreground: Any
+    ) -> bool:
+        """Ignore events from windows the agent is not looking at.
+
+        Hooks are desktop-wide, so without this a background app updating its
+        title counts as the agent's screen changing. Kept: global transitions,
+        anything in the foreground window, and new top-level windows (dialogs).
+        """
+        if kind in WINDOW_EVENTS:
+            return True
+        if root and root == foreground:
+            return True
+        return bool(
+            kind == "object_show" and id_object == 0 and hwnd and hwnd == root
+        )
+
     def _install_hooks(self) -> None:
         if not self._hooks_enabled or sys.platform != "win32":
             return
@@ -1649,12 +1704,22 @@ class DesktopObserver:
             dispatch.argtypes = [ctypes.POINTER(_MSG)]
             dispatch.restype = ctypes.c_void_p
 
+            get_root = user32.GetAncestor
+            get_root.argtypes = [ctypes.c_void_p, wintypes.UINT]
+            get_root.restype = ctypes.c_void_p
+            get_fg = user32.GetForegroundWindow
+            get_fg.restype = ctypes.c_void_p
+
             def _callback(
-                _hook, event, _hwnd, _id_object, _id_child, _thread, _time
+                _hook, event, hwnd, id_object, _id_child, _thread, _time
             ):
                 try:
                     kind = self._SEMANTIC_EVENTS.get(int(event))
-                    if kind is None:
+                    if kind is None or not self._event_relevant(
+                        kind, hwnd, id_object,
+                        get_root(hwnd, 2) if hwnd else None,  # GA_ROOT
+                        get_fg(),
+                    ):
                         with self._stats_lock:
                             self._hook_dropped += 1
                         return

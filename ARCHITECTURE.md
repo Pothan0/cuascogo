@@ -63,7 +63,7 @@ One model call per step, strict JSON.
 
 ## 8. Execution
 
-Every action is dispatched as a `PlanBinding`: action id, generation, snapshot version, snapshot id, risk class, params, observation time and foreground title. `SingleWriterExecutor.dispatch` accepts or refuses it before anything touches the desktop. Refusals are explicit and distinct: `not_ready`, `stale_version`, `stale_evicted`, `incomplete_observation`, `incoherent_observation`, `superseded_generation`, `cancelled`. A version advance is tolerated when a fresh fingerprint of the target region still matches, so a benign repaint does not throw away a valid plan.
+Every action is dispatched as a `PlanBinding`: action id, generation, snapshot version, snapshot id, risk class, params, observation time and foreground title. `SingleWriterExecutor.dispatch` accepts or refuses it before anything touches the desktop. Refusals are explicit and distinct: `not_ready`, `stale_version`, `stale_evicted`, `incomplete_observation`, `incoherent_observation`, `superseded_generation`, `cancelled`. For reversible actions the plan is judged by its own target: the foreground window must be the same and the pixels at the target must match, both during the screen read and at dispatch. Desktop-wide version or generation drift (a clock, a notification, a video) does not reject it by itself. After any drift, a pointer action also re-reads UI Automation and requires the same control (role, name, position) to still be there, or unchanged pixels for coordinate-only targets. Irreversible actions still fail closed on any drift.
 
 Risk classes: `OBSERVE` (wait, done, fail), `REVERSIBLE_LOCAL` (typing, key combos, ordinary clicks), `IRREVERSIBLE_OUTBOUND` (detected from element name, action summary or thought text: send, submit, delete, pay, confirm and similar). Irreversible actions require the stricter readiness profile.
 
@@ -90,6 +90,7 @@ After an action the loop waits for the screen to stabilize (`TASK_SETTLE_MIN=0.3
 - A per-attempt call log with usage normalized across the three provider shapes, including retries and aborted calls.
 - `causal.jsonl`: one timing-only record per step, linked to its observation and action, with no images, prompts, thoughts or raw model output.
 - `metrics.json`, a `task_end` record in `steps.jsonl`, and a `causal_summary` that aggregates spans, TTFA, inter-action latency and outcome counts.
+- Azure calls go through `azure_http.py`, a small `httpx` client. It retries connection errors, 408, 409, 429 and 5xx up to twice, keeps connections open for 90 s, and does not follow redirects, so the key is never sent to another host.
 - Startup separation: process to task accept, queue wait, process to first action dispatch, so cold start is not mixed into task duration.
 - `task_traces/` is gitignored because it holds screenshots of the desktop.
 
@@ -101,10 +102,10 @@ After an action the loop waits for the screen to stabilize (`TASK_SETTLE_MIN=0.3
 4. **Settle cost under animation.** A clock, a caret or a spinner can hold the settle loop to its maximum on every step.
 5. **The verifier is a model.** It can accept a wrong end state or reject a correct one. It is a second opinion, not a proof.
 6. **Observation is not free.** A fresh UIA snapshot costs about a second, which is why reuse exists and why rejected steps are expensive.
-7. **Inert code paths.** `micro_plan` is parsed and executed but no prompt asks for it, so no model reply produces one; `_micro_step_postcondition` is defined and never called. They are groundwork, not working features.
+7. **One action per model call.** There is no batching. An earlier, unreachable `micro_plan` path was removed; batching needs per-action target checks and belongs in the next architecture.
 8. **Windows-only.** dxcam, comtypes UIA, pyautogui and clipboard paste are Windows APIs. Only the offline simulation runs elsewhere.
 9. **The injection guard is a prompt rule.** The model is instructed to ignore instructions that appear on screen and to refuse unrequested destructive actions; what enforces that is the risk classifier and FAILSAFE, not a policy engine.
-10. **No prompt caching was observed**, so the repeated static prompt is paid for on every call.
+10. **Prompt caching is partial.** Across the 369 step calls with saved metrics, the median was about 1,280 cached of 4,039 input tokens; the screenshot and element list change every step.
 
 ## 13. Offline simulation
 

@@ -6,6 +6,7 @@ desktop input and no provider traffic.
 
 import asyncio
 import json
+from dataclasses import replace
 import sys
 import threading
 import time
@@ -300,11 +301,17 @@ def test_single_writer_executor_accepts_rejects_and_bounds():
     assert executor.finish("a1")
     assert executor.in_flight() is None
 
-    # Stale version CAS rejection.
+    # Version drift alone does not invalidate a reversible plan whose target
+    # is unchanged; the same drift still blocks an irreversible one.
     obs2 = _bound_obs(store, watch)
     d3 = executor.dispatch(binding)
-    assert not d3.accepted and d3.decision == "stale_version"
+    assert d3.accepted, d3
     assert d3.current_version == obs2.version
+    assert executor.finish("a1")
+    obs2 = _bound_obs(store, watch)
+    risky = replace(binding, risk=cua.RiskClass.IRREVERSIBLE_OUTBOUND)
+    d3b = executor.dispatch(risky)
+    assert not d3b.accepted and d3b.decision == "stale_version"
 
     # Fresh target fingerprint rejection even when version still matches.
     binding2 = cua.PlanBinding(
@@ -331,9 +338,11 @@ def test_single_writer_executor_accepts_rejects_and_bounds():
     d5 = fg_exec.dispatch(binding2)
     assert not d5.accepted and d5.decision == "stale_foreground"
 
-    # Generation cancellation before dispatch.
+    # A UI event blocks irreversible plans before dispatch.
     store.note_ui_event("foreground", at_ms=cua.now_ms())
-    d6 = executor.dispatch(binding2)
+    d6 = executor.dispatch(
+        replace(binding2, risk=cua.RiskClass.IRREVERSIBLE_OUTBOUND)
+    )
     assert not d6.accepted and d6.decision == "superseded_generation"
 
     # Explicit cancellation check.
@@ -770,6 +779,7 @@ def _live_shape_stage1(monkeypatch, tmp_path):
     monkeypatch.setattr(agent, "CUA_STATE_MAX_TRANSITIONS", 32)
     monkeypatch.setattr(agent, "_screen_size", lambda: (1600, 1000))
     monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Calculator")
+    monkeypatch.setattr(agent, "_foreground_hwnd", lambda: 1)
     monkeypatch.setattr(
         agent, "_ui_task_snapshot",
         lambda timeout=2.5: [{
@@ -952,7 +962,7 @@ def test_run_task_stage1_rejects_stale_plan_and_replans(monkeypatch, tmp_path):
     assert "action_id" not in first
 
 
-def test_run_task_stage1_rejects_version_drift_and_generation_change(
+def test_run_task_stage1_drift_away_from_target_does_not_block_clicks(
     monkeypatch, tmp_path
 ):
     state, actions = _live_shape_stage1(monkeypatch, tmp_path)
@@ -1003,27 +1013,11 @@ def test_run_task_stage1_rejects_version_drift_and_generation_change(
 
     report = asyncio.run(run())
     assert report["status"] == "done", report["reason"]
-    assert actions == []
+    # Neither change touched the target, so both clicks run.
+    assert [a["action"] for a in actions] == ["click", "click"]
     summary = report["metrics"]["causal_summary"]
-    assert summary["outcomes"] == {"stale_rejected": 2, "done_verified": 1}
-    assert summary["stale_rejections"] == 2
-    assert report["metrics"]["runtime"]["executor"]["accepted"] == 0
-    trace_dir = report["trace_dir"]
-    base = tmp_path / trace_dir.replace("\\", "/").split("/")[-1]
-    causal = [
-        json.loads(line) for line in
-        (base / "causal.jsonl").read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-    assert [r["outcome"] for r in causal] == [
-        "stale_rejected", "stale_rejected", "done_verified",
-    ]
-    decisions = [r.get("guard_decision") for r in causal[:2]]
-    assert "stale_version" in decisions
-    assert "superseded_generation" in decisions
-    for rec in causal[:2]:
-        assert "action_id" not in rec
-        assert "dispatch_start_at_ms" not in rec
+    assert summary["outcomes"] == {"action": 2, "done_verified": 1}
+    assert report["metrics"]["runtime"]["executor"]["rejected"] == {}
 
 
 def test_run_task_stage1_fail_closed_on_incoherent_verify(
@@ -1196,9 +1190,8 @@ def test_trace_includes_decision_evidence_for_stale(monkeypatch, tmp_path):
         if phase == "verify":
             return {"verified": True, "reason": "ok"}
         if step == 1:
-            # cause a committed state version to arrive mid-decision -> stale_version
-            st = stores[-1]
-            _commit(st, state["watch"], source="external_change")
+            # The target region changes mid-decision -> stale_target.
+            state["watch"] = _target_changed(10, 90)
             return {"thought": "click", "memory": "", "action": "click", "x": 500, "y": 500}
         return {"thought": "done", "memory": "done", "action": "done", "text": "finished"}
 
@@ -1223,7 +1216,7 @@ def test_trace_includes_decision_evidence_for_stale(monkeypatch, tmp_path):
             continue
         r = json.loads(line)
         if r.get("kind") == "decision_evidence":
-            assert "watch_diff" in r
+            assert r["watch_diff"] >= 12.0
             found = True
             break
     assert found
@@ -1237,7 +1230,6 @@ def test_launch_heuristic_does_not_hijack_run_dialog_or_app_controls():
         },
         "open calculator and add 2 and 3",
         "Run",
-        {},
     )
     assert why == ""
     assert p["action"] == "click" and p["element_name"] == "OK"
@@ -1250,7 +1242,6 @@ def test_launch_heuristic_does_not_hijack_run_dialog_or_app_controls():
         },
         "open calculator and add 2 and 3",
         "Calculator",
-        {},
     )
     assert why == ""
     assert p["action"] == "click" and p["element_name"] == "5"
@@ -1263,7 +1254,6 @@ def test_launch_heuristic_does_not_hijack_run_dialog_or_app_controls():
         },
         "open calculator and add 2 and 3",
         "Desktop",
-        {},
     )
     assert why == ""
     assert p["action"] == "click"
@@ -1276,7 +1266,6 @@ def test_launch_heuristic_does_not_hijack_run_dialog_or_app_controls():
         },
         "open calculator and add 2 and 3",
         "Start",
-        {},
     )
     assert why == "start_surface_click"
     assert p["action"] == "launch" and p["text"] == "calc"
@@ -1288,13 +1277,14 @@ def test_launch_heuristic_does_not_hijack_run_dialog_or_app_controls():
         "x": 50, "y": 50, "summary": "click icon",
     }
     p, why = agent._apply_launch_heuristic(
-        click_params, "open calculator", "Desktop", {}
+        click_params, "open calculator", "Desktop"
     )
     assert why == "" and p["action"] == "click"
     p, why = agent._apply_launch_heuristic(
-        click_params, "open calculator", "Desktop", {"E5": 1}
+        click_params, "open calculator", "Desktop",
+        last_element_id="E5",
     )
-    assert why == "repeated_no_effect_click"
+    assert why == "repeated_same_target"
     assert p["action"] == "launch" and p["text"] == "calc"
 
     # A repeated no-effect click inside Run dialog is still not rewritten.
@@ -1305,7 +1295,6 @@ def test_launch_heuristic_does_not_hijack_run_dialog_or_app_controls():
         },
         "open calculator",
         "Run",
-        {"E17": 2},
     )
     assert why == "" and p["action"] == "click"
 
@@ -1446,112 +1435,354 @@ def test_run_task_repeated_no_effect_click_escalates_to_win_r(
     assert actions[1]["action"] == "launch" and actions[1]["text"] == "calc"
 
 
-def test_normalize_accepts_micro_plan():
-    ui = [
-        {"id": "E1", "role": "button", "name": "One", "x": 100, "y": 100, "rect": [0,0,10,10]},
-    ]
-    raw = {
-        "micro_plan": [
-            {"action": "click", "element_id": "E1"},
-            {"action": "click", "x": 500, "y": 500},
-        ]
-    }
-    params, err = agent._normalize_task_command(raw, ui)
-    assert err == ""
-    assert params is not None
-    assert params["action"] == "micro_plan"
-    assert isinstance(params.get("plan"), list) and len(params["plan"]) == 2
+# --- Regressions found in the December 2026 trace audit ---------------------
+def _corner_changed(base: int, value: int) -> bytes:
+    """Change only the top-right corner (a clock, toast or video)."""
+    buf = bytearray(_solid(base))
+    for y in range(3):
+        for x in range(cua.WATCH_W - 6, cua.WATCH_W):
+            buf[y * cua.WATCH_W + x] = value
+    return bytes(buf)
 
 
-def test_micro_plan_continuation_and_stop(monkeypatch, tmp_path):
-    # Setup environment similar to live shape
-    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
-    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
-    monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Desktop")
-    # initial snapshot contains E1 only; after first click we simulate effect by adding E2
-    steps = {"n": 0}
+def _binding(obs, risk=cua.RiskClass.REVERSIBLE_LOCAL):
+    return cua.PlanBinding(
+        action_id="r1", generation=obs.plan_generation,
+        snapshot_version=obs.version, snapshot_id=obs.snapshot_id, risk=risk,
+        params={"action": "click", "x": 300, "y": 800},
+        observed_at_ms=cua.now_ms(), fg_title="Calculator",
+    )
 
-    def snapshot(timeout=2.5):
-        steps["n"] += 1
-        if steps["n"] == 1:
-            return [{"id": "E1", "role": "button", "name": "Shortcut", "x": 50, "y": 50, "rect": [20, 20, 80, 80]}]
-        # after first action, show E2 appears indicating effect
-        return [
-            {"id": "E1", "role": "button", "name": "Shortcut", "x": 50, "y": 50, "rect": [20, 20, 80, 80]},
-            {"id": "E2", "role": "button", "name": "LaunchedApp", "x": 200, "y": 200, "rect": [180,180,220,220]},
-        ]
 
-    monkeypatch.setattr(agent, "_ui_task_snapshot", snapshot)
+def test_guard_ignores_background_motion_but_not_for_irreversible():
+    for risk, accepted in (
+        (cua.RiskClass.REVERSIBLE_LOCAL, True),
+        (cua.RiskClass.IRREVERSIBLE_OUTBOUND, False),
+    ):
+        store = cua.StateStore()
+        store.set_observer(True, alive=True)
+        obs = _commit(store, _solid(10), at_ms=1000.0)
+        moved = _corner_changed(10, 200)
+        for i in range(1, 12):
+            store.note_sample(moved, "Calculator", at_ms=1000.0 + 50 * i)
+        assert store.current_version() > obs.version
+        ex = cua.SingleWriterExecutor(
+            store, cua.ReadinessCertifier(), fresh_thumb_fn=lambda: moved,
+            fresh_fg_fn=lambda: "Calculator",
+        )
+        assert ex.dispatch(_binding(obs, risk)).accepted is accepted
 
-    # Planner returns a micro_plan with two clicks; second relies on E2 presence
+
+def test_background_commits_do_not_evict_the_planned_observation():
+    store = cua.StateStore(max_observations=3)
+    store.set_observer(True, alive=True)
+    obs = _commit(store, _solid(10), at_ms=1000.0)
+    t = 1000.0
+    for n in range(8):
+        frame = _corner_changed(10, 200 if n % 2 else 100)
+        for _ in range(5):
+            t += 50.0
+            store.note_sample(frame, "Calculator", at_ms=t)
+    assert store.current_version() >= obs.version + 5
+    assert store.get_observation(obs.version) is obs
+
+
+def test_guard_rejects_target_that_moved_during_the_read():
+    store = cua.StateStore()
+    after = _target_changed(10, 90)
+    obs = store.commit_observation(
+        elements=[], jpeg=b"x", thumb=b"", dims=(1600, 1000),
+        fg_title="Calculator", source="t", watch_thumb=after,
+        watch_before=_solid(10), coherent=False,
+    )
+    ex = cua.SingleWriterExecutor(
+        store, cua.ReadinessCertifier(), fresh_thumb_fn=lambda: after,
+        fresh_fg_fn=lambda: "Calculator",
+    )
+    hit = replace(_binding(obs), params={"action": "click", "x": 500, "y": 500})
+    assert ex.dispatch(hit).decision == "incoherent_observation"
+    away = replace(_binding(obs), params={"action": "click", "x": 50, "y": 950})
+    assert ex.dispatch(away).accepted
+
+
+def test_event_filter_ignores_other_windows():
+    rel = cua.DesktopObserver._event_relevant
+    assert rel("foreground", 7, 0, 7, 1)
+    assert rel("value_change", 5, -4, 1, 1)       # inside the foreground window
+    assert rel("object_show", 9, 0, 9, 1)         # new top-level dialog
+    assert not rel("name_change", 7, 0, 7, 1)     # background title/clock
+    assert not rel("focus", 7, -4, 7, 1)
+
+
+def test_gemini_schema_has_no_additional_properties():
+    schema = agent._to_gemini_schema(agent._task_step_schema())
+    assert "additionalProperties" not in json.dumps(schema)
+    assert schema["properties"]["action"]["type"] == "STRING"
+
+
+def test_shortcut_typed_as_text_becomes_a_key_press():
+    norm = agent._normalize_task_command
+    p, _ = norm({"action": "type", "text": "ctrl+a"}, [], "search ronaldo")
+    assert p["action"] == "key" and p["text"] == "ctrl+a"
+    p, _ = norm({"action": "type", "text": "ctrl+a"}, [], "type ctrl+a in Notepad")
+    assert p["action"] == "type"
+    p, _ = norm({"action": "type", "text": "2+3"}, [], "add numbers")
+    assert p["action"] == "type"
+
+
+def _run(monkeypatch, replies, text="regression task"):
+    """Run the loop with scripted step replies; the last one repeats."""
+    calls = {"step": 0}
+
     async def fake_ask_json(*args, **kwargs):
-        phase = kwargs.get("phase", "step")
-        step = kwargs.get("step")
         await asyncio.sleep(0.001)
-        if phase == "verify":
+        _fake_call_log(kwargs.get("call_log"), kwargs.get("phase"), 1)
+        if kwargs.get("phase") == "verify":
             return {"verified": True, "reason": "ok"}
-        if step == 1:
-            return {"thought": "do micro plan", "memory": "", "micro_plan": [
-                {"action": "click", "element_id": "E1"},
-                {"action": "click", "element_id": "E2", "expect": "launchedapp"},
-            ]}
-        return {"thought": "done", "memory": "done", "action": "done", "text": "finished"}
+        reply = replies[min(calls["step"], len(replies) - 1)]
+        calls["step"] += 1
+        return reply() if callable(reply) else dict(reply)
 
     monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
 
     async def run():
         agent._reset_bus_state()
-        intent = agent.submit_intent("open app via micro plan")
+        intent = agent.submit_intent(text)
         return await agent.run_task(intent, provider="azure", sim=False)
 
-    report = asyncio.run(run())
-    # micro-plan should have executed both actions resulting in done
-    assert report["status"] == "done"
-    # Ensure traces contain micro-plan actions
-    base = tmp_path / report["trace_dir"].replace("\\", "/").split("/")[-1]
-    steps_lines = (base / "steps.jsonl").read_text(encoding="utf-8").splitlines()
-    actions_k = [json.loads(l) for l in steps_lines if l.strip() and '"kind": "action"' in l]
-    # At least one action record should exist (second may be gated by guards)
-    assert len(actions_k) >= 1
+    return asyncio.run(run()), calls
 
 
-def test_micro_plan_stops_when_expected_missing(monkeypatch, tmp_path):
-    # Micro-plan where second step expects an element that never appears;
-    # executor should stop after first action.
+CLICK = {"thought": "", "memory": "", "action": "click", "x": 500, "y": 500}
+DONE = {"thought": "", "memory": "", "action": "done", "text": "finished"}
+
+
+def test_rejected_plans_do_not_use_the_step_budget(monkeypatch, tmp_path):
+    state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    monkeypatch.setattr(agent, "TASK_MAX_STEPS", 2)
+    level = {"v": 10}
+
+    def disturbed():
+        level["v"] = 90 if level["v"] == 10 else 10
+        state["watch"] = _solid(level["v"])
+        return dict(CLICK)
+
+    report, _ = _run(monkeypatch, [disturbed] * 4 + [CLICK, DONE])
+    assert report["status"] == "done", report["reason"]
+    assert len(actions) == 1
+
+    # The replan allowance is still bounded.
+    monkeypatch.setattr(agent, "TASK_MAX_REPLANS", 3)
+    report, calls = _run(monkeypatch, [disturbed])
+    assert report["status"] == "max_steps" and calls["step"] == 3
+
+
+def test_consecutive_waits_back_off(monkeypatch, tmp_path):
+    _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    monkeypatch.setattr(agent, "TASK_MAX_STEPS", 6)
+    waited = []
+
+    async def fake_wait(capture, seconds, intent_seq):
+        waited.append(seconds)
+        return seconds
+
+    monkeypatch.setattr(agent, "_wait_locally", fake_wait)
+    wait = {"thought": "", "memory": "", "action": "wait", "seconds": 5}
+    report, _ = _run(monkeypatch, [wait, wait, wait, wait, DONE])
+    assert report["status"] == "done", report["reason"]
+    assert waited == [5, 10, 20, 30]
+
+
+def test_retrying_a_rejected_click_is_not_rewritten_to_launch(
+    monkeypatch, tmp_path
+):
     state, actions = _live_shape_stage1(monkeypatch, tmp_path)
     monkeypatch.setattr(agent, "CUA_OBSERVER", False)
     monkeypatch.setattr(agent, "_foreground_window_title", lambda: "Desktop")
 
-    def snapshot(timeout=2.5):
-        # Always only E1 present; E2 never appears.
-        return [{"id": "E1", "role": "button", "name": "Shortcut", "x": 50, "y": 50, "rect": [20,20,80,80]}]
+    def disturbed():
+        state["watch"] = _solid(90)
+        return dict(CLICK)
 
-    monkeypatch.setattr(agent, "_ui_task_snapshot", snapshot)
+    report, _ = _run(
+        monkeypatch, [disturbed, CLICK, DONE], "open calculator"
+    )
+    assert report["status"] == "done", report["reason"]
+    assert [a["action"] for a in actions] == ["click"]
 
-    async def fake_ask_json(*args, **kwargs):
-        phase = kwargs.get("phase", "step")
-        step = kwargs.get("step")
-        await asyncio.sleep(0.001)
-        if phase == "verify":
-            return {"verified": True, "reason": "ok"}
-        if step == 1:
-            return {"thought": "do micro plan", "memory": "", "micro_plan": [
-                {"action": "click", "element_id": "E1"},
-                {"action": "click", "element_id": "E2", "expect": "launchedapp"},
-            ]}
-        return {"thought": "done", "memory": "done", "action": "done", "text": "finished"}
 
-    monkeypatch.setattr(agent, "_ask_json", fake_ask_json)
+def test_target_confirmation_catches_shifted_lookalike_controls():
+    two = {"id": "E1", "role": "button", "name": "Two", "x": 243, "y": 695}
+    one = {"id": "E1", "role": "button", "name": "One", "x": 243, "y": 695}
+    click = {"action": "click", "element_id": "E1", "x": 243, "y": 695}
+    same = _full(40)
+    ok = agent._target_confirmed
+    assert ok(click, [two], [dict(two, id="E9")], same, same)   # renumbered
+    assert not ok(click, [two], [one], same, same)               # other control
+    assert not ok(click, [two], [dict(two, x=368)], same, same)  # moved
+    # Coordinate-only targets fall back to pixels around the point.
+    at = agent.TASK_THUMB_W * 72 + 128
+    buf = bytearray(same)
+    buf[at:at + 6] = bytes([200]) * 6
+    assert not ok({"action": "click", "x": 500, "y": 500}, [], [], same, bytes(buf))
+    assert ok({"action": "click", "x": 50, "y": 50}, [], [], same, bytes(buf))
 
-    async def run():
-        agent._reset_bus_state()
-        intent = agent.submit_intent("open app via micro plan")
-        return await agent.run_task(intent, provider="azure", sim=False)
 
-    report = asyncio.run(run())
-    assert report["status"] == "done"
-    base = tmp_path / report["trace_dir"].replace("\\", "/").split("/")[-1]
-    steps_lines = (base / "steps.jsonl").read_text(encoding="utf-8").splitlines()
-    actions_k = [json.loads(l) for l in steps_lines if l.strip() and '"kind": "action"' in l]
-    # Only the first micro action should have executed
-    assert len(actions_k) == 1
+def test_run_loop_rejects_click_when_control_shifts(monkeypatch, tmp_path):
+    _state, actions = _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    stores = []
+    orig = cua.StateStore
+
+    class Capturing(orig):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            stores.append(self)
+
+    monkeypatch.setattr(agent.cua, "StateStore", Capturing)
+    name = {"v": "Two"}
+    monkeypatch.setattr(agent, "_ui_task_snapshot", lambda timeout=2.5: [{
+        "id": "E0", "role": "button", "name": name["v"], "x": 500, "y": 500,
+        "rect": [400, 400, 600, 600],
+    }])
+    click = {"thought": "", "memory": "", "action": "click", "element_id": "E0"}
+
+    def shifted():
+        name["v"] = "One"   # same pixels, different control under the pointer
+        stores[-1].note_ui_event("value_change", at_ms=cua.now_ms())
+        return dict(click)
+
+    report, _ = _run(monkeypatch, [shifted, DONE])
+    assert report["status"] == "done", report["reason"]
+    assert actions == []
+
+
+def test_verification_runs_while_window_content_moves(monkeypatch, tmp_path):
+    _live_shape_stage1(monkeypatch, tmp_path)
+    monkeypatch.setattr(agent, "CUA_OBSERVER", False)
+    stores = []
+    orig = cua.StateStore
+
+    class Capturing(orig):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            stores.append(self)
+
+    monkeypatch.setattr(agent.cua, "StateStore", Capturing)
+
+    def busy(timeout=2.5):
+        stores[-1].note_ui_event("value_change", at_ms=cua.now_ms())
+        return [{"id": "E0", "role": "button", "name": "Equals", "x": 500,
+                 "y": 500, "rect": [400, 400, 600, 600]}]
+
+    monkeypatch.setattr(agent, "_ui_task_snapshot", busy)
+    report, _ = _run(monkeypatch, [DONE])
+    assert report["status"] == "done", report["reason"]
+
+
+def test_reasoning_none_is_sent_to_reasoning_models(monkeypatch):
+    monkeypatch.setattr(agent, "AZURE_REASONING_EFFORT", "none")
+    assert agent._reasoning_effort_for("gpt-6-luna") == "none"
+    assert agent._reasoning_effort_for("gpt-4.1-mini") is None
+    monkeypatch.setattr(agent, "AZURE_REASONING_EFFORT", "low")
+    assert agent._reasoning_effort_for("gpt-6-luna") == "low"
+
+
+def test_new_window_wait_skips_old_and_half_drawn_frames(monkeypatch):
+    """The foreground title changes before the new window is painted."""
+    agent._reset_bus_state()
+    intent = agent.submit_intent("open app")
+    t0 = time.monotonic()
+
+    class Capture:
+        def thumb(self):
+            t = time.monotonic() - t0
+            if t < 0.30:
+                return _full(10)       # old window still showing
+            return _full(60) if t < 0.50 else _full(120)   # splash, then app
+
+    cap = Capture()
+    asyncio.run(agent._wait_for_new_window(cap, _full(10), intent.seq))
+    waited = time.monotonic() - t0
+    assert 0.75 <= waited < 1.6
+    assert cap.thumb() == _full(120)
+
+
+def test_new_window_wait_gives_up_when_nothing_appears(monkeypatch):
+    agent._reset_bus_state()
+    intent = agent.submit_intent("open app")
+    monkeypatch.setattr(agent, "TASK_WINDOW_APPEAR", 0.2)
+
+    class Capture:
+        def thumb(self):
+            return _full(10)
+
+    ms = asyncio.run(
+        agent._wait_for_new_window(Capture(), _full(10), intent.seq)
+    )
+    assert 150 <= ms < 800
+
+
+@pytest.mark.parametrize("opens_window", [True, False])
+def test_run_loop_waits_only_when_a_click_opens_a_window(
+    monkeypatch, tmp_path, opens_window
+):
+    _live_shape_stage1(monkeypatch, tmp_path)
+    hwnd = {"v": 1}
+    waits = []
+    monkeypatch.setattr(agent, "_foreground_hwnd", lambda: hwnd["v"])
+
+    def perform(params, size, dry=False):
+        if opens_window:
+            hwnd["v"] = 2
+        return "clicked"
+
+    async def fake_wait(capture, before_thumb, intent_seq):
+        waits.append(1)
+        return 0.0
+
+    monkeypatch.setattr(agent, "_perform_action", perform)
+    monkeypatch.setattr(agent, "_wait_for_new_window", fake_wait)
+    click = {"thought": "", "memory": "", "action": "click", "element_id": "E0"}
+    report, _ = _run(monkeypatch, [click, DONE])
+    assert report["status"] == "done", report["reason"]
+    assert len(waits) == (1 if opens_window else 0)
+
+
+@pytest.mark.parametrize("text_lost", [False, True])
+def test_launch_retries_when_run_box_loses_the_text(monkeypatch, text_lost):
+    import sys as _sys
+    import types
+
+    box = {"open": False, "text": "", "drop": text_lost}
+    typed = []
+
+    def hotkey(*keys):
+        if keys == ("win", "r"):
+            box["open"] = True
+
+    def press(key):
+        if key == "enter" and box["text"]:
+            box["open"] = False
+
+    def type_text(text):
+        typed.append(text)
+        if box["drop"]:
+            box["drop"] = False   # first attempt is swallowed
+        else:
+            box["text"] = text
+
+    monkeypatch.setitem(
+        _sys.modules, "pyautogui",
+        types.SimpleNamespace(hotkey=hotkey, press=press),
+    )
+    monkeypatch.setattr(agent, "_type_text_into_focus", type_text)
+    monkeypatch.setattr(
+        agent, "_foreground_window_title",
+        lambda: "Run" if box["open"] else "Calculator",
+    )
+    agent._perform_action({"action": "launch", "text": "calc"}, (1600, 1000))
+    assert box["open"] is False
+    assert typed == ["calc"] * (2 if text_lost else 1)

@@ -70,7 +70,7 @@ What happens on live:
 5. On `done`, takes a fresh screenshot and runs a separate strict verifier call; if rejected, feeds the reason back and continues. Supports `fail`, max steps, `Ctrl+C`, and barge-in from a newer instruction.
 6. Saves a local trace under `task_traces/task_.../` (before/after/verify JPEGs + `steps.jsonl` + `metrics.json`) unless disabled. `[TASK REPORT]` and `metrics.json` show total/per-phase latency, per-call p50/p95/max, and token totals (input/output/total, split step vs verify; cached/reasoning fields when the provider reports them).
 
-Dependencies include `python-dotenv`, `openai`, `google-genai`, `Pillow`, `mss`, `pyautogui`, `pyperclip`, `SpeechRecognition`, `pyaudio`, plus Windows fast-path packages `dxcam`, `opencv-python`, `numpy`, `comtypes`. If dxcam or UIA is unavailable, the agent logs a warning and falls back to mss and vision-only coordinates.
+Dependencies include `python-dotenv`, `httpx`, `google-genai`, `Pillow`, `mss`, `pyautogui`, `pyperclip`, `SpeechRecognition`, `pyaudio`, plus Windows fast-path packages `dxcam`, `opencv-python`, `numpy`, `comtypes`. If dxcam or UIA is unavailable, the agent logs a warning and falls back to mss and vision-only coordinates.
 
 ## Debugging a Failed Live Run
 Open the printed `task_traces\task_...\steps.jsonl`:

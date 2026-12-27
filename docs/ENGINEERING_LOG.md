@@ -296,3 +296,54 @@ Correction to earlier internal write-ups: the ~431 ms per-action figure and the 
 What would close the gap: a decision path that does not wait on a hosted model, and a step that does not re-observe the whole UI every turn. The decision is the largest single cost: 69-71% of wall time, roughly twice the 1.9-5.0 s that everything else in a step costs (wall time minus model time across the three runs above). A local policy is the necessary first move; this repo does not have one, and that is the honest state of it.
 
 Caveats: one sample per live task; no prompt caching observed; the same deployment produced calls from 2.0 s to 28.4 s within one day; the two-step success started with File Explorer already one click from Downloads. Raw traces are gitignored because they contain desktop screenshots; the timings are transcribed in `experiments/results/live_baseline_20261224_20261225.md`.
+
+---
+
+## Trace audit and bug fixes (2026-12-27)
+
+An audit of all 40 saved live runs found that most rejected clicks were still valid. Of 97 rejected clicks that could be checked, 76 had a visually unchanged target at the next observation, and discarded steps used 42% of instrumented step time.
+
+| Fault | Fix |
+|---|---|
+| Any desktop change (version or generation drift) rejected a plan | Reversible actions are judged by foreground window and target pixels; irreversible ones still fail closed |
+| The pixel fingerprint cannot tell similar buttons apart (relaxing the version check alone let wrong clicks through in a moving-button test) | After any drift, the control is re-confirmed by role, name and position (`_target_confirmed`) |
+| Reads on a busy window were repeated, and verification was refused without asking the model | One read for decisions; verification only requires that the same window stayed in front |
+| Events from every window counted as the agent's screen changing | Only foreground-window events, global transitions and new top-level windows count |
+| Background commits could evict the planned observation | Incomplete observations are evicted first |
+| Retrying a rejected click was rewritten into an app launch | Only an action that really ran counts as a repeat |
+| Rejected plans used the step budget | Separate `TASK_MAX_REPLANS` allowance |
+| Long loads cost one model call per 5 s wait | Consecutive waits double up to `TASK_WAIT_MAX` and end early on a clear change |
+| The lazy `client.responses` import (3-4 s) froze the event loop | Imported during client construction, in a worker thread. This does not shorten the first decision; the SDK import itself is still slow |
+| Gemini rejected every request (400) | `additionalProperties` is removed from its schema |
+| Shortcuts such as `ctrl+a` were typed as text | Converted to a key press unless the task contains that text |
+| Azure Responses requests did not opt out of storage | `store=False` |
+| `AZURE_REASONING_EFFORT=none` was dropped, so newer models would run at their slower default | Sent as `none`, except to gpt-4.x, which rejects it |
+| `openai` was unpinned and 3.x is a breaking release | Pinned below 3 |
+| After an app launch the next screenshot still showed the old window, so the next plan was wrong and rejected (seen on both real launches) | `_wait_for_new_window` waits until the new window is drawn and still; the settle limit now counts from the end of the action |
+| Launch text was lost when the Run box was not ready | Check that the dialog closed, retype once if not |
+
+### Real desktop runs after the fixes (2026-12-27, gpt-4.1-mini, 12-step limit)
+
+Results were read independently from the Calculator display or from disk.
+
+| Task | Before the two launch fixes | After the drawing-wait fix |
+|---|---|---|
+| 47 x 6 | correct, 39 s (cold app) and 52 s | correct, 44 s (cold app) and 35 s (app already open) |
+| 125 + 75 | failed at the step limit: the model skipped the digit 5 | correct, 40 s |
+| Create a folder | correct, 47 s | not repeated |
+
+Seven runs are too few for a success rate. The first model step waits 6-18 s for the OpenAI client to load. The first digit error was the model's own, so a repeat can still fail.
+
+Removed: the unreachable `micro_plan` path and its tests, `_micro_step_postcondition`, `click_attempts`, `test_inject`, and two unused runtime helpers. Three copies of the observe-with-retry code are now `_read_screen`.
+
+---
+
+## Direct Azure client (2026-12-27)
+
+The first model call waited 6-18 s for the `openai` package to import. `azure_http.py` replaces it with about 200 lines on `httpx`, keeping the same call shape, so the agent loop did not change. It also skips the `httpx` command-line tool (`rich`, `click`, `pygments`), which was over half of that library's own import time.
+
+Median launch to first decision fell from 15.2 s to 9.1 s (six alternating runs each, `BENCHMARKS.md` section 2.0).
+
+Checked against real Azure: normal calls, streaming, connection reuse, and a 404 error that does not contain the key. Not checked against a real classic (`*.openai.azure.com`) resource; that path has only been tested with a fake server.
+
+Cost of the change: the project now owns the retry and streaming code that the package used to provide. `tests/test_azure_http.py` covers it.

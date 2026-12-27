@@ -110,7 +110,7 @@ Six layers, cheapest and safest first, because the last one moves a real mouse a
 - **The verifier is a model.** It can accept a wrong end state or reject a correct one.
 - **Grounding on hostile UI.** The launch heuristic handles Start tiles; other dense, custom-drawn screens are still a risk.
 - **Settle cost under animation.** A clock or spinner can hold the settle loop to its maximum on every step.
-- **Inert groundwork.** The guarded micro-plan executor is parsed and executed but no prompt asks for a plan, and its postcondition validator is never called. They are scaffolding, not working features.
+- **One action per model call.** The unreachable micro-plan scaffolding was removed; batching is still to be built.
 - **Windows-only, single machine.** No distributed or multi-desktop execution.
 - **No prompt caching observed**, so the static prompt is paid for on every call.
 
