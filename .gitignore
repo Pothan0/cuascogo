@@ -10,3 +10,6 @@ task_traces/
 
 # Test cache
 .pytest_cache/
+
+# Desktop benchmark results (contain screenshots)
+bench_results/

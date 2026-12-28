@@ -347,3 +347,141 @@ Median launch to first decision fell from 15.2 s to 9.1 s (six alternating runs 
 Checked against real Azure: normal calls, streaming, connection reuse, and a 404 error that does not contain the key. Not checked against a real classic (`*.openai.azure.com`) resource; that path has only been tested with a fake server.
 
 Cost of the change: the project now owns the retry and streaming code that the package used to provide. `tests/test_azure_http.py` covers it.
+
+---
+
+## Desktop benchmark (2026-12-27)
+
+`desktop_bench/` adds 18 repeatable tasks whose results are checked by code instead of by the agent's own claim. The agent code did not change.
+
+- Every check accepts the right result and rejects its known-wrong ones (18 right, 54 wrong), including an old Calculator answer from another sum.
+- All 16 tasks that can run on this laptop were set up, checked and reset on the real desktop without the agent. The two Notepad tasks are skipped here because Notepad would reopen private tabs.
+- First baseline with the agent: 8 of 16 passed. Details and caveats are in `BENCHMARKS.md`, section 2.a.
+- The first round exposed two benchmark faults (an "Open with" dialog and a taskbar preview kept the focus). Both were reproduced, fixed and tested. The benchmark now stops after two faults in a row, and `--resume` repeats only runs that did not count.
+
+---
+
+## Step checks and short plans (2026-12-27)
+
+**Status: step checks ran one benchmark round: 11 of 16, against 8 of 16 before (not significant; `BENCHMARKS.md` section 2.b). With short plans: 12 of 16, but slower per action (section 2.d), so `TASK_PLAN_MAX` stays at 1.**
+
+Found in that round and still open:
+
+- The verifier accepted a form whose name field was never filled. The effect line said the field was gone after submitting, but not that it was empty.
+- The verifier rejected a finished copy because the original was not on the same screen.
+
+**Benchmark privacy fault, fixed.** While looking for Paint, the agent brought up the user's own Notepad. The guard listed Notepad as a test app even when the Notepad tasks were skipped, so it was captured, sent to the model, and later closed by the clean-up. Notepad is now private unless the task is a Notepad task, which runs only when Notepad has no tabs. The benchmark will neither capture nor close it.
+
+Step checks (`cua_checks.py`, on by default):
+
+- The screen reader now includes plain text (such as the Calculator display), checkbox state and selection. It uses one cached request, so the time is about the same: 289 ms against 321 ms on a small test window.
+- Each action's history line states measured facts, for example `gone: listitem "old-notes.txt"`, in place of `ui_changed`, which was true for nearly every click.
+- Text is not typed while a file or tree entry has the keyboard focus.
+- Three actions without effect, or one screen coming back a fourth time, trigger a progress review. A "complete" verdict still has to pass the strict verifier. After two reviews without progress the task stops as `stuck`.
+
+Short plans (`TASK_PLAN_MAX`, off by default): follow-up actions go through the same staleness, risk and typing checks as any other. Delete, send, submit and similar controls, and Enter on a page or document, always need their own model call.
+
+Checks with the real model on saved benchmark screens and hand-written control lists, without clicking:
+
+- Progress reviews of a finished, an impossible and an unfinished task: 12 of 12 verdicts right.
+- The verifier first rejected a finished copy in 2 of 4 tries, because "never accept without seeing the result" contradicted the new evidence rule. After rewording it accepted 6 of 6, and rejected 23 of 24 false claims (four kinds). The one it accepted was a copy that had been undone. The wording was adjusted on these same cases, so expect somewhat lower numbers on new ones.
+- Four Calculator actions took 6.3 s in one reply, against 2.3 s for each single action (medians of five). For a rename the model planned only one action, so nothing was saved.
+- The model sometimes predicts the wrong text for a planned action. The plan then stops, which costs time but does not run the remaining actions.
+
+---
+
+## Direct control of Calculator and files (2026-12-28)
+
+**Status: 15 of 16 original and 8 of 8 new tasks in one round, median 6.7 s on the original tasks (`BENCHMARKS.md` section 2.e). Off by default (`TASK_DIRECT=0`).**
+
+Why: three rounds of improving the screenshot loop raised passes but not speed, because each click costs a 3-5 s model call. Agent S's Windows app (`simular-ai/Agent-S`, read on 2026-12-28) presses controls through UI Automation instead of the mouse. No code was copied. Differences here: controls are found by name or id and not by position, and each command returns the real result.
+
+How it works (`cua_direct.py`, `_run_direct` in `agent.py`):
+
+- The model gets text only: the Calculator display and the files in the open folder. It answers with commands from a fixed list, never code.
+- Commands stop at the first failure. "Finished" counts only in a later reply, after a command has worked and the last one did not fail.
+- File commands wait for the next reply after a sum, so a folder cannot be named after a guessed answer.
+- Rules in code: stay in the folder that was open at the start, never overwrite, keep the file type, delete only to the Recycle Bin and only if the user's words ask for it (English words only for now).
+- Sums are worked out separately and compared with the display. Sums a standard Calculator would do in the wrong order are refused.
+- Anything else goes to the screenshot loop, with what was already done. If Windows does not answer in time, the task stops, so that two actors never work at once.
+
+Limits: Azure only; Calculator is read by its English labels in Standard mode; no other apps or file contents. Web pages were added later, see the next section.
+
+Found on the way: Windows reads a minus sign out as "Minus (", which the benchmark's own Calculator check did not know. Fixed before the round.
+
+---
+
+## Direct control of web forms (2026-12-28)
+
+**Status: 8 of 9 web tasks in one round, median 8.4 s against 23-34 s with the screenshot loop (`BENCHMARKS.md` section 2.f). Part of `TASK_DIRECT`, off by default.**
+
+`cua_page.py` reads the page through UI Automation and gives the model a text list of fields, dropdowns, checkboxes, buttons and links. Commands: `fill`, `choose`, `tick`, `press_on_page`. Each one is read back.
+
+Rules in code, whatever the model or the page says:
+
+- Only a page the user can really see is read: not behind other windows, minimised, or on another virtual desktop. If the task does not mention the web, the model is only told that a page exists.
+- Buttons that delete, pay, send, share, accept and similar, and checkboxes that share or accept, need the user's own words (English only). If refused, the task ends with "needs you" and is not passed to the screenshot loop, which has no such rule.
+- Passwords are never read or filled in. Nothing is sent while a password is empty.
+- Same-named buttons are numbered, and one is pressed only if it is still in the same row.
+- Nothing else runs in the same reply after a button, because the page may be a different one.
+- If the provider's filter flags the page as an attack, its text is withheld and only the controls are shown. The flagged page never goes to the screenshot loop.
+
+Found while testing, fixed before the round:
+
+- The visibility check alone accepted minimised windows, because Windows reports them at a parking place far off-screen. It was not a leak: the list of windows it works from already left minimised ones out. The check now covers it as well.
+- Edge leaves out controls for a moment after a dropdown closes; commands now wait up to a second.
+- The model pressed "Sign in" with an empty password and called it done.
+- A request refused by the provider's filter was repeated three times (9 s). It is no longer repeated, in the screenshot loop as well.
+
+Open:
+
+- After a refused checkbox the model tries again and the task stops. It should continue without it.
+- A failed command that did not matter blocks a correct "finished" (`new_files_move_several`).
+- Real websites: see the next section. Custom dropdowns, pages inside pages, date pickers, uploads and very long pages may not work.
+
+---
+
+## Direct control on real websites (2026-12-28)
+
+**Status: 8 of 16 tasks clearly right on the first attempt on unseen sites, with 2 false "done" (`BENCHMARKS.md` section 2.g). Not ready for unattended use on real sites.**
+
+Found and fixed:
+
+- **The agent pressed "Verify you are human"** on Open Library. Such checks are now never touched, in direct control and in the screenshot loop; the task ends with "needs you". Recognised by English wording only.
+- **It chose another option than the one asked for** and claimed success. Another option on the same dropdown is now refused in code.
+- Dropdowns below the visible part of the page did not open. The page is scrolled first.
+- Date and time fields accept only the keyboard. The code types each part after checking that it has the focus, and reads the parts back, because Edge keeps reporting the old date. Checked in Edge with a 24-hour clock; AM/PM only in unit tests.
+- Sliders, number fields, switches, menus and tabs work. File uploads are shown but left to the user.
+- Before giving up on a page, the agent checks for 4 s whether it still changes. An empty page gets 10 s.
+- A question can be answered without a command, if the model quotes words that code finds on the page.
+- Pages that never stand still no longer hold up a command for 10 s.
+
+Open:
+
+- A text field that wants a date in its own format (`01/15/2027`) is accepted with any text. This gives a false "done".
+- Long pages: see the next section.
+- The model sometimes goes further than asked, such as opening a search result.
+- Icon-only buttons have unreadable names.
+
+---
+
+## Long web pages (2026-12-28)
+
+**Status: one reading is about 1.4 to 4.6 times faster, most on long pages, and the agent can reach text beyond the first 250 lines (`BENCHMARKS.md` section 2.h).**
+
+Almost all the time was spent in the browser, about 1 ms per item, when items were requested as a flat list. Requesting the whole tree in one call (`BuildUpdatedCache`) returns the same items much faster. The tree has to use the control view: the raw view lists headings twice.
+
+Other changes:
+
+- A press uses the reading that found the button, and a page that has just settled is not read again.
+- A long page is shown as its start plus the lines that best fit the task, with the lines that follow them. `find_on_page` does the same for other words. It proves nothing by itself, so it cannot make a task "finished".
+- Sentences that the browser splits around links and code words are joined.
+- A link to another part of the same page shows that part at once, without waiting 4 s for a change.
+- Several links with one name and one address count as one link.
+- Whether a page changed is now decided on the whole page. Before, a change below line 250 went unnoticed.
+- The proof for an answer is compared word by word. Up to a fifth of a longer quote may be missing at its ends, because the model garbles symbols such as arrows.
+
+Open:
+
+- Very long pages still take about a second per reading. `find_on_page` matches words, not meaning, and knows only the wording on the page.
+- Content that a site loads only while scrolling is not found.

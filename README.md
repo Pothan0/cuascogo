@@ -99,6 +99,8 @@ The main lesson: **task completion beats first-token speed.** The loop now spend
 
 Key properties:
 - **One action per turn, but as many turns as needed** (default up to `TASK_MAX_STEPS=20`). Screen updates never re-trigger a second click by accident because the loop is serialized inside one task run.
+- **Step checks** (`TASK_STEP_CHECKS=1`, the default): after each action, code compares the Windows controls and text before and after, and tells the model what really changed. Three actions in a row without effect, or the same screen coming back a fourth time, trigger a progress review that can finish, give up or suggest another method. `TASK_STEP_CHECKS=0` restores the earlier loop.
+- **Short checked plans** (`TASK_PLAN_MAX=2` to `4`, off by default): one reply may hold up to that many actions. Each one is checked before the next runs, and any surprise returns control to the model.
 - **Current observation is always the truth.** After every action the runner waits for the UI to stabilize, then captures a fresh UIA snapshot + SoM screenshot as the next step's observation; the next prompt includes the new element values and focus state. (If an action was rejected/not executed, the next step observes fresh from the screen.)
 - **Grounded actions:** `element_id` (`E0..En`) resolves to the exact UIA center; unlabeled visual targets use normalized `x,y` (0-1000). Invalid IDs or missing coordinates are rejected and the rejection is added to history for the next turn. The UIA list also marks the keyboard-focused control `[focused]` and includes current values for text fields/documents (password fields excluded), so the model and verifier can confirm focus and typed text.
 - **Reflection with evidence:** history records what the action was, whether execution succeeded, screen diff, `screen_changed` (a 256x144 thumbnail diff plus a small-edit-sensitive changed-pixel count), `ui_changed` (before/after UIA comparison of field values, keyboard focus, and new/removed non-taskbar controls), and foreground window. So even a tiny text edit that barely moves pixels is recorded as changed through UIA. The prompt tells the model the flags are heuristics and to trust the current screenshot/UIA values when they disagree, and not to repeat no-effect actions. The pre-action staleness guard applies only to pointer targets (click/double/right/drag): unrelated animations or typing are never discarded, while a click on a target region that changed while the model was thinking is re-observed instead of executed.
@@ -200,8 +202,14 @@ See `.env.example` for all task/live settings; never commit `.env`.
 - `ARCHITECTURE.md` — the design: loop, state store, readiness certifier, single-writer executor, verifier, and where each piece breaks
 - `BENCHMARKS.md` — every measured number, what it was measured on, and the plain statement that the sub-second target is not met
 - `agent.py` — task-first loop, UIA+SoM observation, Azure/Gemini task calls, verifier, action executor, trace writer, supervisor, legacy simulator/benchmark
+- `desktop_bench/` — repeatable desktop tasks with independent checks ([how to run it](desktop_bench/README.md))
 - `azure_http.py` — small direct Azure client on `httpx` (Responses, chat.completions, streaming, retries)
 - `cua_runtime.py` — versioned state store, readiness certificates, single-writer executor guard (Stage 1)
+- `cua_direct.py` — direct control of Calculator, the open folder and the visible web page: fixed commands, no mouse or screenshots, results read back by code (`TASK_DIRECT=1`)
+- `cua_page.py` — the web page part: reads and uses form controls in Edge, Chrome or Brave, with the rules for risky buttons and passwords
+- `tests/test_page.py` — those rules, and that hidden or minimised browser windows are never read
+- `tests/test_direct.py` — its file-safety rules, sums and hand-over to the screenshot loop
+- `cua_checks.py` — compares screens before and after an action, notices lack of progress, checks planned actions
 - `docs/challenges-and-solutions.md` (and `.docx`) — what broke, how it was diagnosed, what fixed it, what is still open
 - `run_bench.py` — legacy concurrent simulator benchmark (Python 3.11+)
 - `pyproject.toml` — package metadata, `requires-python = ">=3.11"`, live-mode extras
@@ -233,7 +241,7 @@ See `.env.example` for all task/live settings; never commit `.env`.
 Checked with unit/mock tests and real local runs:
 - `python -m py_compile agent.py run_bench.py`
 - Stage 0 tests (`python -m pytest tests/test_stage0.py -q`, 6 passed): off-loop Azure client wait timing, warmup start/reuse/cancel + `TASK_PRECONNECT=0`, live-shaped causal trace/metrics persistence with zero preconnect wait, invalid/stale rejection records, cancellation finalization, and causal summary aggregation
-- Full suite (`python -m pytest tests -q`): 71 passed — Stage 0, Stage 1, the Azure client and the offline path
+- Full suite (`python -m pytest tests -q`): 334 passed — Stage 0, Stage 1, step checks and plans, direct control, the Azure client, the desktop benchmark and the offline path
 - Offline multi-step task sim: 6 steps + verifier -> `DONE`, `tokens: n/a (simulated run)`, phase totals reconcile with duration, `causal_summary` records 6 outcomes and startup timing. Needs no pyautogui and no desktop; `tests/test_offline.py` guards that
 - Legacy `--bench`, `--scenario`, `run_bench.py 3` (Python 3.11+; see Requirements)
 - Mocked live pipeline: invalid element ID rejected, element grounding exact center, verification rejection fed back then accepted, barge-in cancelled a slow model call in ~0.17s
