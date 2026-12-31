@@ -4537,7 +4537,7 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
         failures: dict[str, int] = {}
         fast = TASK_DIRECT_FAST
         last_failed = changed = False
-        unfounded, patience = 0, 2
+        unfounded, patience, may_ask_again, worked = 0, 2, True, False
         for round_no in range(1, TASK_DIRECT_ROUNDS + 1):
             _check_active(intent.seq)
             view = await on_desk(desk.read)
@@ -4588,6 +4588,19 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
                     continue
                 run.read_ms += (time.monotonic() - t0) * 1000.0
             if status == "needs_mouse_and_screen" and not commands:
+                if may_ask_again and worked:
+                    # Its commands were working a moment ago. The model
+                    # sometimes gives this status when it only wants to read
+                    # what is already shown.
+                    may_ask_again = False
+                    run.results.append(
+                        "NOT HANDED OVER: your last commands worked. If STATE "
+                        "NOW already shows what you need, answer from it "
+                        "(finished) or give the next command. Answer "
+                        "needs_mouse_and_screen again only if no command can "
+                        "do the rest")
+                    t0 = time.monotonic()
+                    continue
                 return thought or "needs another method"
             if not commands:
                 if status == "impossible_for_anyone":
@@ -4668,6 +4681,7 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
                     if failures[label] > 1:
                         return f"failed twice: {label}"
                     break
+            worked = bool(ran) and not last_failed
             if fast and len(ran) == len(commands) and direct.finishes_unseen(
                     intent.text, reply, ran):
                 # Code has checked every command, so a second call would only

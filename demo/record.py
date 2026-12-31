@@ -126,9 +126,10 @@ CARDS = {
         "4.  A new instruction stops the old one",
     ]),
     "99_results": (5, "Results", [
-        "Own benchmark, 28 December 2026",
-        "27 of 28 tasks passed",
-        "Median time per task: 7.3 s",
+        "Own benchmark, 31 December 2026",
+        "28 of 28 tasks passed",
+        "Median time per task: 2.9 s",
+        "(6.0 s when the agent has to start first)",
     ]),
 }
 
@@ -531,7 +532,7 @@ def record(name, stage):
 # The practice site prints the visitor's IP address. Position and time belong
 # to the recorded clip: check them again after recording it anew.
 COVER = {"30_form": "drawbox=x=196:y=646:w=268:h=22:color=0x6b7688:t=fill:"
-                    "enable='gte(t,5.3)',"}
+                    "enable='gte(t,6.75)',"}
 
 
 def join():

@@ -713,3 +713,29 @@ def test_the_connection_is_kept_open_only_while_nothing_else_uses_it(monkeypatch
 
     took = asyncio.run(main())
     assert len(opened) == 2 and took >= 0.07   # it waited while a call was recent
+
+
+def test_giving_up_right_after_working_commands_is_asked_about_once(run, monkeypatch):
+    monkeypatch.setattr(direct, "Desk", PageDesk)
+    find = {"command": "find_on_page", "text": "Save"}   # changes nothing
+    report, prompts, handed = run(
+        reply("working", find), reply("needs_mouse_and_screen"),
+        reply("working", SAVE), reply("finished", answer="Saved."),
+        text="on the web page, save")
+    assert report["status"] == "done" and not handed
+    assert "NOT HANDED OVER" in prompts[2]
+
+
+def test_giving_up_twice_hands_over(run, monkeypatch):
+    monkeypatch.setattr(direct, "Desk", PageDesk)
+    report, prompts, handed = run(
+        reply("working", SAVE), reply("needs_mouse_and_screen"),
+        reply("needs_mouse_and_screen"), text="on the web page, save")
+    assert handed and len(prompts) == 3
+
+
+def test_giving_up_before_anything_worked_hands_over_at_once(run, monkeypatch):
+    monkeypatch.setattr(direct, "Desk", PageDesk)
+    report, prompts, handed = run(reply("needs_mouse_and_screen"),
+                                  text="on the web page, save")
+    assert handed and len(prompts) == 1

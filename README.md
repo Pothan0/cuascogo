@@ -241,7 +241,7 @@ See `.env.example` for all task/live settings; never commit `.env`.
 Checked with unit/mock tests and real local runs:
 - `python -m py_compile agent.py run_bench.py`
 - Stage 0 tests (`python -m pytest tests/test_stage0.py -q`, 6 passed): off-loop Azure client wait timing, warmup start/reuse/cancel + `TASK_PRECONNECT=0`, live-shaped causal trace/metrics persistence with zero preconnect wait, invalid/stale rejection records, cancellation finalization, and causal summary aggregation
-- Full suite (`python -m pytest tests -q`): 361 passed — Stage 0, Stage 1, step checks and plans, direct control, the Azure client, the desktop benchmark and the offline path
+- Full suite (`python -m pytest tests -q`): 364 passed — Stage 0, Stage 1, step checks and plans, direct control, the Azure client, the desktop benchmark and the offline path
 - Offline multi-step task sim: 6 steps + verifier -> `DONE`, `tokens: n/a (simulated run)`, phase totals reconcile with duration, `causal_summary` records 6 outcomes and startup timing. Needs no pyautogui and no desktop; `tests/test_offline.py` guards that
 - Legacy `--bench`, `--scenario`, `run_bench.py 3` (Python 3.11+; see Requirements)
 - Mocked live pipeline: invalid element ID rejected, element grounding exact center, verification rejection fed back then accepted, barge-in cancelled a slow model call in ~0.17s

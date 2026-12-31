@@ -504,6 +504,7 @@ Also:
 - In interactive use the connection is kept open between tasks.
 - A risky control the user did not ask for is still refused, but the task no longer ends there. The page's prose is withheld, the model goes on with what the user asked, and the answer says what was left out. A second attempt still ends the task for the user.
 - `TASK_DIRECT_FAST=0` restores direct control as of 28 December.
+- Found while re-recording the demo (2027-01-01): on long pages the model sometimes answered `needs_mouse_and_screen` when it only wanted to read what a search had just shown, so the task was handed to the screenshot loop (3 of 16 questions on three documentation pages; the old format 0 of 3). If the commands of the round before worked, the model is now asked once more before the handover. After the change: 6 of 6 answered. The benchmark has no long-page task, so its three rounds could not show this.
 
 Open:
 

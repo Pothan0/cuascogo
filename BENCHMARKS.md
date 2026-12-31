@@ -253,6 +253,8 @@ So the model's writing speed hardly matters. The wait before the first word, the
 | Certificates from Windows, not from httpx's own list | Client ready 2.7-2.8 s after process start, against 3.2-3.4 s (3 starts each) |
 | After a refused request from a page, the page's prose is withheld | The model then saved without the unwanted checkbox in 8 of 8 tries, against 0 of 8. This is the one task that failed in section 2.f |
 
+Not covered by these rounds: questions about long web pages (section 2.h). With the short reply format the model gave up on 3 of 16 such questions where the old format gave up on 0 of 3; after a fix on 2027-01-01 (ask once more before handing over) 6 of 6 were answered, in 4 to 31 s.
+
 Tried and dropped: `gpt-5-nano` with minimal reasoning (1.42 s per call, but only 4 of 12 decisions matched), Azure's priority tier (the service answered at the default tier), and preparing the connection in a second thread during start-up (no gain: the two imports compete).
 
 `python -m desktop_bench run --warm` opens the connection before each task's clock starts, as in an agent that is already running. Results with and without it must not be mixed.
