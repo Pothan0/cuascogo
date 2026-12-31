@@ -73,6 +73,12 @@ def main() -> None:
     run_task = agent.run_task
 
     async def keep_report(*args, **kwargs):
+        if os.environ.get("BENCH_WARM") == "1":
+            # Like an agent that was already running when the task came in:
+            # the connection to the model is open before the clock starts.
+            warm = agent._start_azure_warmup()
+            if warm is not None:
+                await asyncio.wait({warm}, timeout=15)
         result = await run_task(*args, **kwargs)
         report.update(result)
         return result
@@ -104,6 +110,8 @@ def main() -> None:
         "step_checks": agent.TASK_STEP_CHECKS,
         "plan_max": agent.TASK_PLAN_MAX if agent.TASK_STEP_CHECKS else 1,
         "direct": agent.TASK_DIRECT,
+        "fast": agent.TASK_DIRECT and agent.TASK_DIRECT_FAST,
+        "warm": os.environ.get("BENCH_WARM") == "1",
         "method": report.get("method"),
         "planned_actions": (metrics.get("causal_summary") or {}).get(
             "planned_actions"),

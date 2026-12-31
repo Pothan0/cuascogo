@@ -454,7 +454,8 @@ def classify(task: Task, record: dict[str, Any]) -> str:
 
 def save(folder: Path, runs: list[dict[str, Any]], info: dict[str, Any]) -> None:
     summary = scoring.summarise(runs)
-    for key in ("model", "max_steps", "step_checks", "plan_max", "direct"):
+    for key in ("model", "max_steps", "step_checks", "plan_max", "direct",
+                "fast", "warm"):
         seen = sorted({str(r[key]) for r in runs if r.get(key) is not None})
         if seen or key in ("model", "max_steps"):
             info = {**info, key: "+".join(seen) or "unknown"}
@@ -483,6 +484,8 @@ def remaining(
 
 
 def cmd_run(args) -> int:
+    if args.warm:
+        os.environ["BENCH_WARM"] = "1"
     tasks = pick(args.tasks, args.skip)
     runs: list[dict[str, Any]] = []
     folder = RESULTS / time.strftime("%Y%m%d_%H%M%S")
@@ -564,6 +567,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         )
         if name == "run":
             p.add_argument("--repeat", type=int, default=1)
+            p.add_argument(
+                "--warm", action="store_true",
+                help="open the connection to the model before each task's clock "
+                     "starts, as in an agent that is already running")
             p.add_argument("--skip", default="", help="task names to leave out")
             p.add_argument(
                 "--resume", default="", metavar="FOLDER",

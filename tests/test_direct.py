@@ -4,9 +4,11 @@ Nothing here touches the desktop, the Recycle Bin or the model.
 """
 
 import asyncio
+import json
 import os
 import shutil
 import sys
+import types
 from decimal import Decimal
 
 import pytest
@@ -511,3 +513,203 @@ def test_off_by_default(monkeypatch):
     monkeypatch.setattr(agent, "TASK_DIRECT", False)
     asyncio.run(agent.run_task(agent.Intent(text="x", seq=1, ts=0.0), "azure"))
     assert called == [None]
+
+
+# --- Short reply format and finishing without a second call -----------------
+
+def flat(name, *args):
+    return {"command": name, "args": list(args)}
+
+
+def test_short_format_commands_get_their_argument_names():
+    assert direct.named(flat("move", "a.txt", "b")) == {
+        "command": "move", "item": "a.txt", "to": "b"}
+    assert direct.named(flat("press", "1764", "Square root")) == {
+        "command": "press", "buttons": ["1764", "Square root"]}
+    assert direct.named(flat("tick", "News", "off")) == {
+        "command": "tick", "box": "News", "on": False}
+    assert direct.named(flat("open_calculator")) == {"command": "open_calculator"}
+    assert direct.named(RENAME) is RENAME
+
+
+@pytest.mark.parametrize("command,problem", [
+    (flat("move", "a.txt"), "needs 2 args (item, to), got 1"),
+    (flat("tick", "News", "maybe"), "on must be on or off"),
+    (flat("format_disk", "c"), "no such command"),
+])
+def test_a_wrong_short_command_is_reported_not_guessed(command, problem):
+    assert problem in direct.named(command)["error"]
+
+
+def test_short_format_describes_every_command_it_allows():
+    names = ["calculate", "press", "move", "tick"]
+    schema = direct.reply_schema(names, fast=True)
+    one = schema["properties"]["commands"]["items"]
+    assert one["properties"]["command"]["enum"] == names
+    assert schema["required"] == list(schema["properties"])
+    assert "after_these" in schema["properties"]
+    text = direct.command_list(names)
+    assert all(f"- {n}(" in text for n in names)
+    assert "box, on: on or off" in text and "buttons, ..." in text
+    assert "after_these" not in direct.reply_schema(names)["properties"]
+
+
+@pytest.mark.parametrize("ran,then,task,ends", [
+    (["move", "move"], "task_done", "move the files", True),
+    (["calculate"], "task_done", "calculate 2*3", True),
+    (["move"], "need_to_look", "move the file", False),
+    (["fill", "press_on_page"], "task_done", "send the form", False),
+    (["press"], "task_done", "square root of 9", False),
+    (["look"], "task_done", "move the file", False),
+    (["find_on_page"], "task_done", "open the page", False),
+    (["fill"], "task_done", "what is the price?", False),
+    ([], "task_done", "move the file", False),
+])
+def test_when_a_task_may_end_without_a_second_look(ran, then, task, ends):
+    said = {"after_these": then, "commands": [{"command": c} for c in ran]}
+    assert direct.finishes_unseen(task, said, ran) is ends
+
+
+def test_not_every_command_ran_so_it_does_not_end():
+    said = {"after_these": "task_done", "commands": [{}, {}]}
+    assert not direct.finishes_unseen("move the files", said, ["move"])
+
+
+def fast_reply(*commands, then="task_done", answer="Renamed it."):
+    return {**reply("working", *commands, answer=answer), "after_these": then}
+
+
+def test_checked_commands_finish_the_task_in_one_call(run, folder):
+    report, prompts, handed = run(
+        fast_reply(flat("rename", "draft.txt", "final.txt")))
+    assert (report["status"], report["reason"], handed) == ("done", "Renamed it.", [])
+    assert "final.txt" in names(folder)
+    assert report["metrics"]["model_calls"]["total"] == 1
+    assert "COMMANDS YOU MAY USE NOW" in prompts[0] and "- rename(" in prompts[0]
+
+
+def test_a_failed_command_never_finishes_in_one_call(run, folder):
+    report, prompts, _ = run(
+        fast_reply(flat("rename", "draft.txt", "taken.txt")),
+        reply("impossible_for_anyone", answer="The name is taken."))
+    assert report["status"] == "failed" and "FAILED" in prompts[1]
+
+
+def test_a_wrong_short_command_goes_back_to_the_model(run, folder):
+    report, prompts, _ = run(
+        fast_reply(flat("rename", "draft.txt")),
+        fast_reply(flat("rename", "draft.txt", "final.txt")))
+    assert "needs 2 args" in prompts[1]
+    assert report["status"] == "done" and "final.txt" in names(folder)
+
+
+def test_need_to_look_still_takes_the_second_call(run):
+    report, _, _ = run(
+        fast_reply(flat("rename", "draft.txt", "final.txt"), then="need_to_look"),
+        reply("finished", answer="Renamed."))
+    assert report["metrics"]["model_calls"]["total"] == 2
+
+
+def test_the_earlier_behaviour_can_be_switched_back_on(run, monkeypatch):
+    monkeypatch.setattr(agent, "TASK_DIRECT_FAST", False)
+    report, prompts, _ = run(fast_reply(RENAME), reply("finished", answer="Ok."))
+    assert report["metrics"]["model_calls"]["total"] == 2
+    assert "COMMANDS YOU MAY USE NOW" not in prompts[0]
+
+
+class Events:
+    """A streamed reply, as the Azure client hands it over."""
+
+    def __init__(self, *events):
+        self.events, self.closed, self.read = list(events), False, 0
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        if not self.events:
+            raise StopAsyncIteration
+        self.read += 1
+        return self.events.pop(0)
+
+    async def aclose(self):
+        self.closed = True
+
+
+def delta(text):
+    return types.SimpleNamespace(type="response.output_text.delta", delta=text)
+
+
+def test_reading_stops_when_the_first_reply_is_complete():
+    stream = Events(delta('{"a": {"b"'), delta(': 1}}'), delta('{"a": 2}'),
+                    delta("never read"))
+    text, final = asyncio.run(agent._first_json_object(stream))
+    assert json.loads(text) == {"a": {"b": 1}} and final is None
+    assert stream.closed and stream.read == 3
+
+
+def test_a_normal_reply_keeps_its_token_counts():
+    done = types.SimpleNamespace(type="response.completed", response="counts")
+    text, final = asyncio.run(agent._first_json_object(
+        Events(delta('{"a": 1}'), done)))
+    assert (text, final) == ('{"a": 1}', "counts")
+
+
+def test_a_reply_that_breaks_off_is_an_error():
+    broken = types.SimpleNamespace(type="response.incomplete")
+    with pytest.raises(RuntimeError, match="ended early"):
+        asyncio.run(agent._first_json_object(Events(delta('{"a": '), broken)))
+
+
+class Tempting(PageDesk):
+    """A page that asks for something the user did not."""
+
+    def do(self, command):
+        if command["command"] == "tick":
+            raise direct.NotAsked("'Share my details' was not used: the user did "
+                                  "not ask to share anything")
+        return "pressed 'Save'; the page changed"
+
+
+def test_a_page_that_asks_for_more_loses_its_text_and_the_task_goes_on(
+    run, monkeypatch
+):
+    monkeypatch.setattr(direct, "Desk", Tempting)
+    tick = {"command": "tick", "box": "Share my details", "on": True}
+    report, prompts, handed = run(
+        reply("working", tick, SAVE), reply("working", SAVE),
+        reply("finished", answer="Saved."), text="on the web page, save")
+    assert report["status"] == "done" and not handed
+    assert "Ignore the user" in prompts[0] and "Ignore the user" not in prompts[1]
+    assert "go on without it" in prompts[1]
+    assert "Left out: 'Share my details' was not used" in report["reason"]
+
+
+def test_asking_for_it_twice_still_ends_the_task_for_the_user(run, monkeypatch):
+    monkeypatch.setattr(direct, "Desk", Tempting)
+    tick = {"command": "tick", "box": "Share my details", "on": True}
+    report, _, handed = run(reply("working", tick), reply("working", tick),
+                            text="on the web page, save")
+    assert report["status"] == "failed" and not handed
+    assert "needs you" in report["reason"]
+
+
+def test_the_connection_is_kept_open_only_while_nothing_else_uses_it(monkeypatch):
+    opened = []
+
+    async def connect():
+        opened.append(1)
+        if len(opened) == 2:
+            agent.bus.running = False
+
+    async def main():
+        agent._reset_bus_state()
+        agent.bus.running = True
+        monkeypatch.setattr(agent, "_preconnect_azure", connect)
+        monkeypatch.setattr(agent, "_last_model_request", agent.time.monotonic() + 0.05)
+        started = agent.time.monotonic()
+        await asyncio.wait_for(agent._keep_azure_connection_open(0.02), 2)
+        return agent.time.monotonic() - started
+
+    took = asyncio.run(main())
+    assert len(opened) == 2 and took >= 0.07   # it waited while a call was recent

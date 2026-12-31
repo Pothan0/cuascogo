@@ -259,6 +259,10 @@ TASK_DIRECT = os.getenv("TASK_DIRECT", "0").strip().lower() in (
     "1", "true", "yes", "on"
 )
 TASK_DIRECT_ROUNDS = int(os.getenv("TASK_DIRECT_ROUNDS", "8"))
+# Short reply format read while it arrives, and no second model call when code
+# has already checked every command. 0 = direct control as of 28 December 2026.
+TASK_DIRECT_FAST = os.getenv("TASK_DIRECT_FAST", "1").strip().lower() not in (
+    "0", "false", "no", "off")
 TASK_SAVE_TRACES = os.getenv("TASK_SAVE_TRACES", "1").strip().lower() not in (
     "0", "false", "no", "off",
 )
@@ -446,6 +450,21 @@ async def _preconnect_azure(timeout: float = 3.0) -> bool:
 
 
 _azure_warmup_task: Optional[asyncio.Task] = None
+_last_model_request = 0.0   # time.monotonic() of the latest request to Azure
+KEEP_OPEN_EVERY_S = 50.0    # the connection is dropped after 90 s without use
+
+
+async def _keep_azure_connection_open(every: float = KEEP_OPEN_EVERY_S) -> None:
+    """Between tasks, keeps the connection to the model open.
+
+    A task typed after a pause would otherwise start by connecting again,
+    which takes about a second from here. The request used is the same empty
+    one as at start-up and costs nothing.
+    """
+    while bus.running:
+        await asyncio.sleep(every)
+        if bus.running and time.monotonic() - _last_model_request >= every:
+            await _preconnect_azure()
 
 
 async def _azure_warmup_timed() -> bool:
@@ -2923,8 +2942,12 @@ async def _call_model_json(
     detail: Optional[str] = None,
     call_meta: Optional[dict] = None,
     static_prompt: Optional[str] = None,
+    first_object: bool = False,
 ) -> tuple[dict, str]:
-    """One non-streaming multimodal call returning a parsed JSON object.
+    """One multimodal call returning a parsed JSON object.
+
+    With `first_object` (Azure Responses only) the reply is read while it
+    arrives and reading stops when its first JSON object is complete.
 
     `static_prompt` is the stable, reusable instruction prefix. On Azure
     Responses it is sent as a separate developer message before the dynamic
@@ -2987,6 +3010,12 @@ async def _call_model_json(
                 effort = _reasoning_effort_for(AZURE_OPENAI_DEPLOYMENT)
                 if effort:
                     kwargs["reasoning"] = {"effort": effort}
+                elif first_object:
+                    text, final = await _first_json_object(
+                        await client.responses.create(**kwargs, stream=True))
+                    if call_meta is not None and final is not None:
+                        call_meta["usage"] = _extract_token_usage(final, provider)
+                    return text
                 try:
                     resp = await client.responses.create(**kwargs)
                 except Exception as e:
@@ -3083,7 +3112,8 @@ async def _call_model_json(
     else:
         raise ValueError(f"unknown provider {provider!r}")
 
-    t_req = time.monotonic()
+    global _last_model_request
+    t_req = _last_model_request = time.monotonic()
     try:
         text = await asyncio.wait_for(call(), timeout=timeout)
     finally:
@@ -3093,6 +3123,37 @@ async def _call_model_json(
             )
     parsed = _parse_json_object(text)
     return parsed, text
+
+
+async def _first_json_object(events: Any) -> tuple[str, Any]:
+    """The first complete JSON object of a streamed reply, and the final event.
+
+    gpt-4.1-mini sometimes goes on to write the reply it expects to give next.
+    That text is never used, so reading stops as soon as it begins. The final
+    event, which carries the token counts, is then missing (None).
+    """
+    text, final, complete = "", None, False
+    decoder = json.JSONDecoder()
+    try:
+        async for event in events:
+            kind = getattr(event, "type", "")
+            if kind == "response.output_text.delta":
+                if complete:
+                    break
+                text += event.delta
+                if text.rstrip().endswith("}"):
+                    try:
+                        decoder.raw_decode(text.lstrip())
+                        complete = True
+                    except json.JSONDecodeError:
+                        pass
+            elif kind == "response.completed":
+                final = event.response
+            elif kind in ("response.failed", "response.incomplete") and not complete:
+                raise RuntimeError(f"the reply ended early ({kind})")
+    finally:
+        await events.aclose()
+    return text, final
 
 
 class PromptRejected(RuntimeError):
@@ -3113,6 +3174,7 @@ async def _ask_json(
     step: Optional[int] = None,
     call_log: Optional[list[dict]] = None,
     static_prompt: Optional[str] = None,
+    first_object: bool = False,
 ) -> dict:
     """Call the model (bounded retries) or the scripted simulator.
 
@@ -3163,7 +3225,7 @@ async def _ask_json(
                 _call_model_json(
                     provider, prompt, jpeg_bytes, schema, schema_name,
                     max_tokens, timeout, call_meta=meta,
-                    static_prompt=static_prompt,
+                    static_prompt=static_prompt, first_object=first_object,
                 ),
                 intent_seq,
             )
@@ -4473,6 +4535,7 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
         t0 = time.monotonic()
         desk = await on_desk(direct.Desk, intent.text)
         failures: dict[str, int] = {}
+        fast = TASK_DIRECT_FAST
         last_failed = changed = False
         unfounded, patience = 0, 2
         for round_no in range(1, TASK_DIRECT_ROUNDS + 1):
@@ -4486,11 +4549,13 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
             try:
                 reply = await _ask_json(
                     provider,
-                    direct.build_prompt(intent.text, view, run.results),
-                    None, direct.reply_schema(view.commands()), "direct_commands",
+                    direct.build_prompt(intent.text, view, run.results, fast),
+                    None, direct.reply_schema(view.commands(), fast),
+                    "direct_commands",
                     max(TASK_MAX_OUTPUT_TOKENS, 1000), TASK_INFER_TIMEOUT,
                     intent.seq, phase="step", step=round_no, call_log=run.calls,
-                    static_prompt=direct.RULES,
+                    static_prompt=direct.FAST_RULES if fast else direct.RULES,
+                    first_object=fast,
                 )
             except PromptRejected:
                 if not view.page:
@@ -4508,7 +4573,8 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
             status = str(reply.get("status", ""))
             thought = str(reply.get("thought", ""))
             answer = str(reply.get("answer", "")).strip()
-            commands = list(reply.get("commands") or [])[:direct.MAX_COMMANDS]
+            commands = [direct.named(c) for c in
+                        list(reply.get("commands") or [])[:direct.MAX_COMMANDS]]
             log.info("[DIRECT] round %d: %s, %d commands | %s", round_no, status,
                      len(commands), _short(thought, 160))
             run.trace.record({"kind": "direct_reply", "round": round_no,
@@ -4550,6 +4616,7 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
                 continue
             last_failed = False
             ran: list[str] = []
+            seen: list[str] = []   # results the user will want in the answer
             for command in commands:
                 _check_active(intent.seq)
                 if direct.must_wait(ran, str(command.get("command"))):
@@ -4562,13 +4629,26 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
                 begun = elapsed()
                 t0 = time.monotonic()
                 try:
-                    result = "ok: " + await on_desk(desk.do, command)
+                    if command.get("error"):
+                        raise direct.CommandError(command["error"])
+                    shown = await on_desk(desk.do, command)
+                    result = "ok: " + shown
                     changed = changed or command["command"] not in direct.ONLY_SHOWS
                     ran.append(command["command"])
+                    if command["command"] in direct.INFORMATION:
+                        seen.append(shown)
                 except direct.CommandError as e:
                     result, last_failed = f"FAILED: {e}", True
                     if isinstance(e, direct.NotAllowed):
                         run.refused = str(e)
+                    if isinstance(e, direct.NotAsked) and await on_desk(
+                            desk.withhold_page_text):
+                        # Only the page can have suggested it. Without its
+                        # prose the model goes on with what the user asked.
+                        log.warning("[DIRECT] the page asked for something the "
+                                    "user did not; its text is withheld")
+                        result += (". The user did not ask for it, so go on "
+                                   "without it")
                 took = (time.monotonic() - t0) * 1000.0
                 run.exec_ms += took
                 log.info("[DIRECT] %s -> %s (%.0f ms)", label,
@@ -4588,6 +4668,15 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
                     if failures[label] > 1:
                         return f"failed twice: {label}"
                     break
+            if fast and len(ran) == len(commands) and direct.finishes_unseen(
+                    intent.text, reply, ran):
+                # Code has checked every command, so a second call would only
+                # repeat what is known.
+                run.status = "done"
+                run.reason = (answer or thought) + (
+                    f" ({'; '.join(seen)})" if seen else "")
+                run.note("done", "done", f"DONE: {run.reason}", thought)
+                return ""
             t0 = time.monotonic()
         return f"not finished after {TASK_DIRECT_ROUNDS} rounds"
 
@@ -4611,6 +4700,8 @@ async def _run_direct(intent: Intent, provider: str) -> _DirectRun:
         raise
     finally:
         pool.shutdown(wait=False)
+    if run.status == "done" and run.refused:
+        run.reason += f" Left out: {run.refused}."
     if not run.status and run.refused:
         # The screenshot loop has no such rule, so it must not take over.
         run.status, run.reason = "failed", f"needs you: {run.refused}"
@@ -6499,6 +6590,8 @@ async def main(
     else:
         log.info("[LISTEN] microphone disabled (--no-mic); using text input only")
     tasks.append(asyncio.create_task(text_input_loop()))
+    if provider == "azure" and TASK_PRECONNECT:
+        tasks.append(asyncio.create_task(_keep_azure_connection_open()))
     supervisor = asyncio.create_task(task_supervisor(provider))
     try:
         await supervisor

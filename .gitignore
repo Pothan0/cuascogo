@@ -13,3 +13,6 @@ task_traces/
 
 # Desktop benchmark results (contain screenshots)
 bench_results/
+
+# Recorded demo video (shared by link, too large for git)
+demo/video/

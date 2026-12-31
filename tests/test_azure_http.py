@@ -226,3 +226,36 @@ def test_slow_unused_packages_are_never_loaded():
         "sys.exit(any(m in sys.modules for m in ('openai', 'rich', 'httpx._main')))"
     )
     assert subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode == 0
+
+
+def test_a_certificate_windows_does_not_know_falls_back_to_httpx(monkeypatch):
+    """The faster certificate list must never cost a working connection."""
+    seen = []
+
+    class Client:
+        def __init__(self, **kw):
+            self.verify = kw["verify"]
+            seen.append(self.verify)
+
+        def build_request(self, method, url, json):
+            return httpx.Request(method, url, json=json)
+
+        async def send(self, request, stream=False):
+            if self.verify is not True:
+                raise httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] x")
+            return httpx.Response(200, json={"ok": 1}, request=request)
+
+        async def aclose(self):
+            seen.append("closed")
+
+    monkeypatch.setattr(azure_http.httpx, "AsyncClient", Client)
+    monkeypatch.setattr(azure_http, "_system_tls", lambda: "windows list")
+    monkeypatch.setattr(azure_http.sys, "platform", "win32")
+
+    async def main():
+        client = azure_http.AzureClient("https://x.test/openai/v1", "k")
+        reply = await client._post("https://x.test/openai/v1/responses", {})
+        return reply.ok
+
+    assert asyncio.run(main()) == 1
+    assert seen == ["windows list", True, "closed"]

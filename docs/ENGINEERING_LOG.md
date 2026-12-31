@@ -485,3 +485,28 @@ Open:
 
 - Very long pages still take about a second per reading. `find_on_page` matches words, not meaning, and knows only the wording on the page.
 - Content that a site loads only while scrolling is not found.
+
+---
+
+## Faster direct control (2026-12-31)
+
+**Status: built, tested, and measured in three desktop rounds (`BENCHMARKS.md` section 2.i): 28 of 28 passed in each; median 7.1 s before, 6.0 s now, 2.9 s when the agent is already running.**
+
+The recorded round showed that a task's time is almost all model calls, and that a call is mostly the wait before the first word. Three things follow.
+
+- **Fewer calls.** The model now says whether its commands complete the task (`after_these`). If they all succeed, and each of them checks its own effect in code, the task ends without the second call that only confirmed it. A page that changes, a question, a search and Calculator's `press` still get the second look.
+- **Shorter wait per call.** Commands are sent as a name and a list of text arguments, and are described in the prompt. The strict reply format with one shape per command made the service slower to start writing. Code gives the arguments their names again and reports a wrong count like a failed command.
+- **Reading while it arrives.** gpt-4.1-mini sometimes goes on to write the reply it expects to give next. Reading stops at the end of the first reply.
+
+Also:
+
+- Certificates come from Windows; httpx's own list took about a second to load. If Windows lacks a certificate, the client falls back to httpx's list.
+- In interactive use the connection is kept open between tasks.
+- A risky control the user did not ask for is still refused, but the task no longer ends there. The page's prose is withheld, the model goes on with what the user asked, and the answer says what was left out. A second attempt still ends the task for the user.
+- `TASK_DIRECT_FAST=0` restores direct control as of 28 December.
+
+Open:
+
+- Each call still waits about a second for its first word. That is the model and the distance to it (about 0.25 s per round trip), not our code.
+- A fresh process still needs about 4 s before its first reply. An agent that keeps running does not pay this.
+- The replay compares with one passing round. It cannot show new failures that only appear on the desktop.

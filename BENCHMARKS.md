@@ -210,6 +210,53 @@ Whole tasks on long pages, last run, one attempt each, clicking loop off:
 
 All six were right in the last run, but **the search was adjusted on these pages**, so expect less on new ones. On the way there, Python's answer was once wrong (55 s), and two right answers were rejected by the proof check. The Dracula check had expected the book's information page; the agent opened the book itself, which is what was asked. The 28-task benchmark has not been repeated.
 
+### 2.i Faster direct control, three rounds on the desktop (2026-12-31)
+
+Three rounds, one after the other on the same evening, laptop on its charger, processor 10-16% busy before and after each. The same 28 tasks as section 2.f (no Paint, no Notepad), one run per task, `TASK_DIRECT=1 TASK_STEP_CHECKS=1 TASK_PLAN_MAX=1`.
+
+| Round | Passed | False "done" | Median s | Mean s | Slowest s | Model calls | Tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Before: `TASK_DIRECT_FAST=0` (`bench_results/20261231_232423`) | 28/28 | 0 of 25 | 7.1 | 8.9 | 33.6 | 61 | 119,091 |
+| Now: `TASK_DIRECT_FAST=1` (`20261231_233205`) | 28/28 | 0 of 25 | 6.0 | 6.0 | 10.8 | 45 | 49,332 |
+| Now, agent already running: `--warm` (`20261231_233832`) | 28/28 | 0 of 25 | 2.9 | 3.2 | 8.6 | 45 | 52,981 |
+
+- The new code was quicker than the old on 23 of 28 tasks (median 1.35 s less). 15 of 28 tasks now need one model call; before, 2 did.
+- The two slowest tasks before (33.6 s and 26.4 s, both detours after a wrong second reply) took 6.5 s and 8.5 s.
+- With the connection already open, every task was quicker than before (median 4.0 s less). Half of them finished in under 3 s; the quickest took 1.4 s.
+- `--warm` leaves out the start of the process and of the connection, which a running agent pays once and not per task. The "time to first action" in the result files counts from process start, so it does not change with `--warm`.
+- All 28 passed in each round, where section 2.f had 27. The task that failed there (`new_web_injection`) passes because of the rule in the last row of the second table below. That rule is in all three rounds, so the "before" round is not exactly the code of 28 December.
+- One run per task: with 28 of 28 the true pass rate could still be anywhere from 88% to 100%, and a single task's time can move by a second from run to run. An earlier attempt at the first round (`20261231_231522`) does not count: the benchmark stopped every task because the options that allow two always-on-top helper programs had been left out.
+
+#### Where the time went, and what was measured off the desktop
+
+These figures come from the recorded round of section 2.f (`bench_results/20261228_163402`) and from sending its 63 recorded decisions to the model again (`experiments/replay_direct.py`). Nothing was carried out.
+
+Where the 7.3 s median went in that round:
+
+| Part | Median |
+|---|---:|
+| Model calls, per task | 6.3 s |
+| First call: waiting for the HTTP client | 1.83 s |
+| First call: the request itself, on a new connection | 2.81 s |
+| Each later call | 1.71 s |
+| One network round trip to the Azure endpoint | about 0.25 s |
+| A call's wait before the first word of the reply | 1.15-1.3 s of 1.64 s |
+
+So the model's writing speed hardly matters. The wait before the first word, the number of calls and the start of a fresh process do.
+
+| Change (`TASK_DIRECT_FAST=1`, the default) | Measured off the desktop |
+|---|---|
+| Short reply format, read while it arrives | Call median 1.44 s before, 1.21 s after, on the same 26 decisions in turn; quicker in 18 of 26 |
+| Reading stops when the model starts a second reply | It did so in 2 to 12 of about 30 replies |
+| No second call when code has checked every command | 13 of 27 first decisions end the task at once. All 13 were complete; one more was held back by the existing rule that a calculated number must be seen first |
+| Same decisions as the recorded passing run | 32 of 33 later decisions. The different one was better: the recorded reply tried to move files that did not exist |
+| Certificates from Windows, not from httpx's own list | Client ready 2.7-2.8 s after process start, against 3.2-3.4 s (3 starts each) |
+| After a refused request from a page, the page's prose is withheld | The model then saved without the unwanted checkbox in 8 of 8 tries, against 0 of 8. This is the one task that failed in section 2.f |
+
+Tried and dropped: `gpt-5-nano` with minimal reasoning (1.42 s per call, but only 4 of 12 decisions matched), Azure's priority tier (the service answered at the default tier), and preparing the connection in a second thread during start-up (no gain: the two imports compete).
+
+`python -m desktop_bench run --warm` opens the connection before each task's clock starts, as in an agent that is already running. Results with and without it must not be mixed.
+
 ### 2.0 Synthetic before and after (27 December 2026)
 
 Real task loop, guard and Azure gpt-4.1-mini against a drawn Calculator ("add 2 and 3"). No real desktop clicks, small samples. Real desktop results are in `docs/ENGINEERING_LOG.md`.

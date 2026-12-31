@@ -17,7 +17,7 @@ Opens, checks and resets every task without the agent. Nothing is captured or up
 ```powershell
 python -m desktop_bench run --repeat 5
 ```
-Runs the agent with real clicks, about one minute per run. Use `--tasks calc_multiply,web_form` to pick tasks and `--skip paint_save` to leave some out. On a personal PC, skip `paint_save`: the agent can end up browsing your own folders in the Save window.
+Runs the agent with real clicks, about one minute per run. Add `--warm` to open the connection to the model before each task's clock starts, as in an agent that is already running. Use `--tasks calc_multiply,web_form` to pick tasks and `--skip paint_save` to leave some out. On a personal PC, skip `paint_save`: the agent can end up browsing your own folders in the Save window.
 
 ```powershell
 python -m desktop_bench run --resume bench_results/A

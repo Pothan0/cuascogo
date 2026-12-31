@@ -74,6 +74,10 @@ class NotAllowed(CommandError):
     """It could be done, but the user has not asked for it."""
 
 
+class NotAsked(NotAllowed):
+    """Something risky the user did not mention, so the page may have asked."""
+
+
 def asks_for_a_person(text: str) -> bool:
     """A check meant to keep programs out, such as "I'm not a robot"."""
     return bool(_HUMAN.search(text))
@@ -87,7 +91,7 @@ def require_asked(name: str, instruction: str) -> None:
     for risk in _RISKS:
         found = risk.search(name)
         if found and not risk.search(instruction):
-            raise NotAllowed(
+            raise NotAsked(
                 f"{name!r} was not used: the user did not ask to "
                 f"{found.group().lower()} anything")
 

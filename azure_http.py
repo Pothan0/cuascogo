@@ -41,6 +41,18 @@ MAX_RETRY_AFTER = 60.0
 KEEPALIVE_S = 90.0
 
 
+def _system_tls() -> Any:
+    """Checks server certificates against the certificates Windows trusts.
+
+    httpx would load its own list instead, which takes about a second on our
+    laptop against 0.3 s for this one. If Windows lacks a certificate the
+    service needs, the client falls back to httpx's list (see `_post`).
+    """
+    import ssl
+
+    return ssl.create_default_context()
+
+
 class AzureAPIError(RuntimeError):
     """The service refused the request, or a stream reported an error."""
 
@@ -112,19 +124,31 @@ class AzureClient:
         """`api_version` selects the classic, per-deployment URL layout."""
         self._base = base_url.rstrip("/")
         self._api_version = api_version
-        # Redirects stay off: httpx would forward the api-key header to
-        # whatever host a redirect names.
-        self.http = httpx.AsyncClient(
-            headers={"api-key": api_key},
-            timeout=httpx.Timeout(600.0, connect=10.0),
-            limits=httpx.Limits(keepalive_expiry=KEEPALIVE_S),
-            follow_redirects=False,
-            transport=transport,
-        )
+        self._key, self._transport = api_key, transport
+        self._own_tls = transport is None and sys.platform == "win32"
+        self.http = self._new_http(_system_tls() if self._own_tls else True)
         self.responses = SimpleNamespace(create=self._create_response)
         self.chat = SimpleNamespace(
             completions=SimpleNamespace(create=self._create_chat)
         )
+
+    def _new_http(self, verify: Any) -> httpx.AsyncClient:
+        # Redirects stay off: httpx would forward the api-key header to
+        # whatever host a redirect names.
+        return httpx.AsyncClient(
+            headers={"api-key": self._key},
+            timeout=httpx.Timeout(600.0, connect=10.0),
+            limits=httpx.Limits(keepalive_expiry=KEEPALIVE_S),
+            follow_redirects=False,
+            transport=self._transport,
+            verify=verify,
+        )
+
+    async def _use_httpx_certificates(self) -> None:
+        """Windows did not know the certificate; httpx's own list may."""
+        self._own_tls = False
+        old, self.http = self.http, self._new_http(True)
+        await old.aclose()
 
     async def aclose(self) -> None:
         await self.http.aclose()
@@ -153,7 +177,11 @@ class AzureClient:
             try:
                 request = self.http.build_request("POST", url, json=body)
                 response = await self.http.send(request, stream=stream)
-            except httpx.TransportError:
+            except httpx.TransportError as e:
+                if self._own_tls and "CERTIFICATE_VERIFY_FAILED" in str(e):
+                    await self._use_httpx_certificates()
+                    if not last:
+                        continue   # at once, with the other list
                 if last:
                     raise
             else:
